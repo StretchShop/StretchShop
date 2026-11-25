@@ -201,19 +201,17 @@ module.exports = {
 							if (!order.data.paymentData.paidAmountTotal) { order.data.paymentData["paidAmountTotal"] = 0; }
 							order.data.paymentData.paidAmountTotal = order.prices.priceTotal;
 							if (!order.data.paymentData.lastResponseResult) { order.data.paymentData["lastResponseResult"] = []; }
-							order.data.paymentData.lastResponseResult.push({
+							const paymentData = {
 								description: "Marked as Paid by Admin by Generating Invoice",
 								date: new Date(),
-								userId: ctx.meta.user._id.toString()
-							});
-							// invoice PDF, paid email, persist order, entityChanged
-							return this.orderPaymentReceived(ctx, order, "admin")
-								.then(result => {
-									if (typeof this.afterPaidActions === "function") {
-										this.afterPaidActions(order, ctx);
-									}
-									return result;
-								})
+								userId: ctx.meta.user._id.toString(),
+								status: "succeeded",
+								amount: order.prices.priceTotal
+							};
+							order.data.paymentData.lastResponseResult.push(paymentData);
+							// invoice PDF, paid email, persist, then invokeAfterPaidActions
+							return this.orderPaymentReceived(ctx, order, paymentData, "admin", "products")
+								.then(result => result)
 								.catch(err => {
 									console.error("order.paid paymentReceived error: ", err);
 									return this.Promise.reject(new MoleculerClientError("Order payR error", 422, "", []));

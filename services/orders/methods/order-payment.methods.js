@@ -29,6 +29,11 @@ module.exports = {
 					this.updatePaidOrderData(updatedOrder, paymentData);
 				}
 			}
+			const payment = {
+				paymentData: paymentData || null,
+				paymentProvider: paymentProvider || null,
+				action: action || null
+			};
 			const saveOrder = () => {
 				return this.adapter.updateById(order._id, this.prepareForUpdate(order))
 					.then(orderUpdated => {
@@ -38,6 +43,7 @@ module.exports = {
 			};
 			if (order.dates?.emailPaidSent && order.invoice?.id) {
 				this.logger.info("orders.orderPaymentReceived() - skip invoice/email, already sent", { orderId: order._id });
+				// Idempotent webhook / re-entry: do not re-run afterPaidActions.
 				return saveOrder().then(orderUpdated => orderUpdated.invoice);
 			}
 			// Write `paid` before the invoice. PDF and e-invoice failures must
@@ -55,8 +61,58 @@ module.exports = {
 							order.invoice.einvoice = invoice.einvoice;
 						}
 					}
-					return saveOrder().then(orderUpdated => orderUpdated.invoice);
+					return saveOrder().then(orderUpdated => {
+						payment.invoice = orderUpdated.invoice || invoice || null;
+						return this.invokeAfterPaidActions(orderUpdated, ctx, payment)
+							.then(() => orderUpdated.invoice);
+					});
 				});
+		},
+
+
+		/**
+		 * Unified post-payment entry: built-in user updates, then the
+		 * overridable `afterPaidActions` hook (products + subscriptions).
+		 * Hook errors are logged and do not fail the payment flow.
+		 *
+		 * @param {Object} order
+		 * @param {Object} ctx
+		 * @param {Object} [payment]
+		 * @param {Object} [payment.paymentData] - gateway / admin payment payload
+		 * @param {string} [payment.paymentProvider] - e.g. "stripe", "admin"
+		 * @param {string} [payment.action] - "products" | "subscription"
+		 * @param {Object} [payment.invoice]
+		 * @param {Object} [payment.subscription] - when payment is for a subscription
+		 * @returns {Promise<*>}
+		 */
+		invokeAfterPaidActions(order, ctx, payment = {}) {
+			if (!order || order.status !== "paid") {
+				return Promise.resolve(null);
+			}
+			this.logger.info("orders.invokeAfterPaidActions()", {
+				orderId: order._id,
+				paymentProvider: payment.paymentProvider,
+				action: payment.action
+			});
+
+			const runSafe = (name, fn) => {
+				if (typeof fn !== "function") {
+					return Promise.resolve(null);
+				}
+				try {
+					return Promise.resolve(fn.call(this, order, ctx, payment))
+						.catch(err => {
+							this.logger.error(`orders.${name}() error:`, err);
+							return null;
+						});
+				} catch (err) {
+					this.logger.error(`orders.${name}() error:`, err);
+					return Promise.resolve(null);
+				}
+			};
+
+			return runSafe("afterPaidUserUpdates", this.afterPaidUserUpdates)
+				.then(() => runSafe("afterPaidActions", this.afterPaidActions));
 		},
 
 

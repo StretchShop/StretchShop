@@ -222,23 +222,40 @@ module.exports = {
 	methods: {
 
 		/**
-		 * Update this function as you need after project created using npm install
+		 * Unified extension point after payment has been received (products or
+		 * subscriptions). Invoked from `orderPaymentReceived` (Stripe/other
+		 * webhooks, admin “mark paid”) and subscription-paid paths via
+		 * `invokeAfterPaidActions`. Override in a subproject / SaaS fork to
+		 * provision access, tenants, digital delivery, etc.
+		 *
+		 * Built-in content-dependency updates run separately via
+		 * `afterPaidUserUpdates` before this hook — overrides need not call it.
+		 *
+		 * @param {Object} order - order after payment state update
+		 * @param {Object} ctx - Moleculer context
+		 * @param {Object} [payment]
+		 * @param {Object} [payment.paymentData] - gateway / admin payment payload
+		 * @param {string} [payment.paymentProvider] - e.g. "stripe", "admin"
+		 * @param {string} [payment.action] - "products" | "subscription"
+		 * @param {Object} [payment.invoice]
+		 * @param {Object} [payment.subscription]
 		 */
-		/**
-		 * After order was paid, perform actions that help to deliver digital goods
-		 * @param {*} order 
-		 * @param {*} ctx 
-		 */
-		afterPaidActions(order, ctx) {
-			// replace this action with your own
-			this.logger.info("afterPaidActions default");
+		afterPaidActions(order, ctx, payment = {}) {
+			this.logger.info("afterPaidActions default", {
+				orderId: order?._id,
+				paymentProvider: payment.paymentProvider,
+				action: payment.action
+			});
 		},
 
 
 		/**
-		 * After order was paid, update user.data.contentDependencies
-		 * @param {*} order 
-		 * @param {*} ctx 
+		 * After order was paid, update user.data.contentDependencies.
+		 * Always invoked by `invokeAfterPaidActions` before `afterPaidActions`.
+		 * Uses `users.addContentDependencies` (merge with DB) so Stripe webhooks
+		 * without `ctx.meta.user` do not wipe prior entitlements.
+		 * @param {*} order
+		 * @param {*} ctx
 		 */
 		afterPaidUserUpdates(order, ctx) {
 			this.logger.info("afterPaidUserUpdates default");
@@ -255,47 +272,28 @@ module.exports = {
 				return Promise.resolve({ user: null, order });
 			}
 
-			let cdProductCodesUniq = cdProductCodes;
-			if (ctx.meta.user) {
-				if (!ctx.meta.user.data) {
-					ctx.meta.user.data = { contentDependencies: { list: [] } };
-				}
-				if (!ctx.meta.user.data.contentDependencies) {
-					ctx.meta.user.data.contentDependencies = { list: [] };
-				}
-				if (!ctx.meta.user.data.contentDependencies.list) {
-					ctx.meta.user.data.contentDependencies.list = [];
-				}
-				cdProductCodesUniq = this.mergeContentDependencyCodes(
-					ctx.meta.user.data.contentDependencies.list,
-					cdProductCodes
-				);
-				ctx.meta.user.data.contentDependencies.list = cdProductCodesUniq;
-			}
-
-			return ctx.call("users.updateContentDependencies", {
+			return ctx.call("users.addContentDependencies", {
 				userId: order.user.id,
-				productCodes: cdProductCodesUniq
+				productCodes: cdProductCodes
 			})
 				.then(result => {
 					this.logger.info("user contentDependencies updated:", result);
+					const list = result?.data?.contentDependencies?.list;
+					if (ctx.meta?.user && Array.isArray(list)) {
+						if (!ctx.meta.user.data) {
+							ctx.meta.user.data = { contentDependencies: { list: [] } };
+						}
+						if (!ctx.meta.user.data.contentDependencies) {
+							ctx.meta.user.data.contentDependencies = { list: [] };
+						}
+						ctx.meta.user.data.contentDependencies.list = list;
+					}
 					return { user: result, order };
 				})
 				.catch(err => {
 					this.logger.error("order.afterPaidUserUpdates() error:", err);
 					return Promise.reject(err);
 				});
-		},
-
-
-		/**
-		 * After order was paid, perform actions that help to deliver digital goods
-		 * @param {*} order 
-		 * @param {*} ctx 
-		 */
-		receivedPayment(order, ctx, paymentData) {
-			// replace this action with your own
-			this.logger.info("receivedPayment: ", order, ctx, paymentData);
 		}
 
 	},

@@ -304,15 +304,20 @@ module.exports = {
 						.then(orderUpdated => {
 							self.entityChanged("updated", orderUpdated, ctx);
 							self.logger.info("orders.afterSubscriptionPaidOrderActions() - invoice generated, order updated", { success: true, response: "paid", redirect: urlPathPrefix+order.lang.code+"/user/orders/"+order._id.toString() } );
-							if ( order.prices.priceTotalToPay<=0 ) {
-								if ( typeof self.afterPaidUserUpdates !== "undefined" ) {
-									self.afterPaidUserUpdates(order, ctx);
-								}
-								if ( typeof self.afterPaidActions !== "undefined" ) {
-									self.afterPaidActions(order, ctx); // custom actions
-								}
-							}
-							return self.updateSubscriptionAfterPaid(ctx, subscription)
+							const afterPaid = (
+								order.prices.priceTotalToPay <= 0 &&
+								typeof self.invokeAfterPaidActions === "function"
+							)
+								? self.invokeAfterPaidActions(orderUpdated, ctx, {
+									paymentData: orderUpdated?.data?.paymentData || order?.data?.paymentData || null,
+									paymentProvider: order?.data?.paymentData?.codename || null,
+									action: "subscription",
+									subscription,
+									invoice: orderUpdated.invoice || order.invoice || null
+								})
+								: Promise.resolve(null);
+							return afterPaid
+								.then(() => self.updateSubscriptionAfterPaid(ctx, subscription))
 								.then(updatedSubscr => {
 									self.logger.info(" - updatedSubscr", updatedSubscr );
 									// send email to customer and admin
