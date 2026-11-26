@@ -8,7 +8,7 @@ const FileHelpers = require("../../../mixins/file.helpers.mixin");
 
 function createService(extra = {}) {
 	return {
-		logger: { info() {}, warn() {}, error() {}, debug() {} },
+		logger: { info() { }, warn() { }, error() { }, debug() { } },
 		Promise,
 		settings: { paths: { resources: "resources", assets: "public" } },
 		schema: { methods: {} },
@@ -109,8 +109,8 @@ describe("pages helpers", () => {
 	});
 
 	it("extracts page functions from placeholders", () => {
-		expect(service.getPageFunctions("{{{getBestsellers(latest;en)}}}")).toEqual([
-			{ method: "getBestsellers", params: ["latest", "en"] },
+		expect(service.getPageFunctions("{{{getProductsById(123)}}}")).toEqual([
+			{ method: "getProductsById", params: ["123"] },
 		]);
 		expect(service.checkAndRunPageFunctions({}, { data: { blocks: [{}] } }, "en")).toBeUndefined();
 	});
