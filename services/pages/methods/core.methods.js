@@ -6,6 +6,11 @@ const pathResolve = require("path").resolve;
 const slug = require("slug");
 const { sanitizePathSegment } = require("../../../mixins/path.security");
 
+/** Special keyword tokens (not product tags). Any other keyword-N queries data.tags. */
+const PRODUCT_SLIDER_SPECIAL_KEYWORDS = new Set(["latest", "bestsellers"]);
+const MAXIMUM_KEYWORD_COUNT = 12;
+const KEYWORD_TOKEN_RE = /^([a-z][a-z0-9]*)-(\d+)$/i;
+
 module.exports = {
 
 	/**
@@ -482,59 +487,234 @@ module.exports = {
 
 
 		/**
-		 * 
-		 * @param {*} ctx 
-		 * @param {*} orderCodes 
-		 * @returns 
+		 * Resolve product slider placeholders.
+		 * Supports exact orderCodes and keyword tokens: latest-N, bestsellers-N, or {tag}-N.
+		 *
+		 * @param {*} ctx
+		 * @param {string[]} orderCodes
+		 * @returns {Promise<{ name: string, data: Array, template: string }>}
 		 */
 		getProductsById(ctx, orderCodes) {
-			let self = this;
-			return ctx.call("products.find", {
-				"query": {
-					"orderCode": { "$in": orderCodes }
+			const parsed = this.parseProductSliderTokens(orderCodes);
+			return this.resolveProductSliderProducts(ctx, parsed)
+				.then(products => this.enrichProductsWithCategories(ctx, products));
+		},
+
+		/**
+		 * Split orderCodes into exact codes and keyword-N tokens.
+		 * @param {string[]} orderCodes
+		 * @returns {{ sequence: Array, exactCodes: string[] }}
+		 */
+		parseProductSliderTokens(orderCodes) {
+			const sequence = [];
+			const exactCodes = [];
+			const codes = Array.isArray(orderCodes) ? orderCodes : [];
+
+			for (const raw of codes) {
+				const code = String(raw ?? "").trim();
+				if (!code) {
+					continue;
 				}
-			})
-				.then(products => {
-					if (products && products.length > 0) {
-						let categoriesSlugs = [];
-						products.forEach(function (product, i) {
-							products[i] = self.priceByUser(product, ctx.meta.user);
-							if (product.categories && product.categories.length > 0) {
-								categoriesSlugs.push(...product.categories);
-							}
-						});
-						return ctx.call("categories.findActive", {
-							"query": {
-								"pathSlug": { "$in": categoriesSlugs }
-							}
-						})
-							.then(categories => {
-								let catSlugsMap = {};
-								for (let i = 0; i < categories.length; i++) {
-									catSlugsMap[categories[i].pathSlug] = categories[i];
-								}
-								for (let i = 0; i < products.length; i++) {
-									products[i]["categoriesData"] = {};
-									for (let j = 0; j < products[i].categories.length; j++) {
-										let catKey = products[i]["categories"];
-										let catVal = catSlugsMap[catKey];
-										products[i]["categoriesData"][catKey] = catVal;
-									}
-								}
-								return {
-									name: "getProductsById",
-									data: products,
-									template: "ProductBox"
-								};
-							});
-					} else {
-						return {
-							name: "getProductsById",
-							data: products,
-							template: "ProductBox"
-						};
+				const match = code.match(KEYWORD_TOKEN_RE);
+				if (match) {
+					const keyword = match[1].toLowerCase();
+					const count = Number.parseInt(match[2], 10);
+					if (
+						Number.isFinite(count) &&
+						count >= 1 &&
+						count <= MAXIMUM_KEYWORD_COUNT
+					) {
+						sequence.push({ type: "keyword", keyword, count });
+						continue;
 					}
+				}
+				sequence.push({ type: "exact", code });
+				exactCodes.push(code);
+			}
+
+			return { sequence, exactCodes };
+		},
+
+		/**
+		 * Fetch products for a slider keyword token.
+		 * @param {*} ctx
+		 * @param {string} keyword
+		 * @param {number} count
+		 * @returns {Promise<Array>}
+		 */
+		fetchKeywordProducts(ctx, keyword, count) {
+			const and = [
+				{
+					"$or": [
+						{ "activity.start": { "$exists": false } },
+						{ "activity.start": null },
+						{ "activity.start": { "$lte": new Date() } }
+					]
+				},
+				{
+					"$or": [
+						{ "activity.end": { "$exists": false } },
+						{ "activity.end": null },
+						{ "activity.end": { "$gte": new Date() } }
+					]
+				},
+				{
+					"$or": [
+						{ "stockAmount": { "$gte": 0 } },
+						{ "stockAmount": -1 }
+					]
+				}
+			];
+
+			let sort = "-dates.dateCreated";
+			if (keyword === "bestsellers") {
+				sort = "-data.stats.orderedNum";
+			} else if (!PRODUCT_SLIDER_SPECIAL_KEYWORDS.has(keyword)) {
+				// User-defined tags: sale, toppick, bestoffer, ...
+				and.push({ "data.tags": keyword });
+			}
+
+			return ctx.call("products.find", {
+				query: { "$and": and },
+				sort,
+				limit: count
+			}).then(products => Array.isArray(products) ? products : []);
+		},
+
+		/**
+		 * Resolve exact + keyword queries and merge in token order (dedupe by _id).
+		 * @param {*} ctx
+		 * @param {{ sequence: Array, exactCodes: string[] }} parsed
+		 * @returns {Promise<Array>}
+		 */
+		resolveProductSliderProducts(ctx, parsed) {
+			const jobs = {};
+
+			if (parsed.exactCodes.length > 0) {
+				jobs.exact = ctx.call("products.find", {
+					query: { orderCode: { "$in": parsed.exactCodes } },
+					limit: Math.min(100, Math.max(parsed.exactCodes.length, 1))
+				}).then(products => Array.isArray(products) ? products : []);
+			}
+
+			for (const step of parsed.sequence) {
+				if (step.type !== "keyword") {
+					continue;
+				}
+				const key = `${step.keyword}-${step.count}`;
+				if (!jobs[key]) {
+					jobs[key] = this.fetchKeywordProducts(ctx, step.keyword, step.count);
+				}
+			}
+
+			const entries = Object.keys(jobs);
+			if (entries.length === 0) {
+				return Promise.resolve([]);
+			}
+
+			return Promise.all(entries.map(key => jobs[key].then(result => [key, result])))
+				.then(resolved => {
+					const map = {};
+					for (const [key, products] of resolved) {
+						map[key] = products;
+					}
+
+					const exactByCode = {};
+					for (const product of (map.exact || [])) {
+						if (product?.orderCode != null) {
+							exactByCode[String(product.orderCode)] = product;
+						}
+					}
+
+					const seen = new Set();
+					const merged = [];
+					const pushUnique = (product) => {
+						if (!product?._id) {
+							return;
+						}
+						const id = String(product._id);
+						if (seen.has(id)) {
+							return;
+						}
+						seen.add(id);
+						merged.push(product);
+					};
+
+					for (const step of parsed.sequence) {
+						if (step.type === "exact") {
+							pushUnique(exactByCode[step.code]);
+						} else {
+							const key = `${step.keyword}-${step.count}`;
+							for (const product of (map[key] || [])) {
+								pushUnique(product);
+							}
+						}
+					}
+
+					return merged;
 				});
+		},
+
+		/**
+		 * Apply priceByUser and attach categoriesData (existing getProductsById enrichment).
+		 * @param {*} ctx
+		 * @param {Array} products
+		 * @returns {Promise<{ name: string, data: Array, template: string }>}
+		 */
+		enrichProductsWithCategories(ctx, products) {
+			const self = this;
+			const list = Array.isArray(products) ? products : [];
+
+			if (list.length === 0) {
+				return Promise.resolve({
+					name: "getProductsById",
+					data: list,
+					template: "ProductBox"
+				});
+			}
+
+			const categoriesSlugs = [];
+			list.forEach((product, i) => {
+				list[i] = self.priceByUser(product, ctx.meta.user);
+				if (product.categories && product.categories.length > 0) {
+					categoriesSlugs.push(...product.categories);
+				}
+			});
+
+			if (categoriesSlugs.length === 0) {
+				for (const element of list) {
+					element.categoriesData = {};
+				}
+				return Promise.resolve({
+					name: "getProductsById",
+					data: list,
+					template: "ProductBox"
+				});
+			}
+
+			return ctx.call("categories.findActive", {
+				query: {
+					pathSlug: { "$in": categoriesSlugs }
+				}
+			}).then(categories => {
+				const catSlugsMap = {};
+				for (let i = 0; i < (categories || []).length; i++) {
+					catSlugsMap[categories[i].pathSlug] = categories[i];
+				}
+				for (const element of list) {
+					element.categoriesData = {};
+					const cats = element.categories || [];
+					for (let j = 0; j < cats.length; j++) {
+						const catKey = cats[j];
+						element.categoriesData[catKey] = catSlugsMap[catKey];
+					}
+				}
+				return {
+					name: "getProductsById",
+					data: list,
+					template: "ProductBox"
+				};
+			});
 		},
 
 	}

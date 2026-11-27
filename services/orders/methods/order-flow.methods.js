@@ -182,8 +182,9 @@ module.exports = {
 			}
 
 			this.logger.info("orders.orderAfterAcceptedActions() - order:", order._id);
-			// 1. clear the cart
-			return ctx.call("cart.delete")
+			// 1. bump product ordered stats, then clear the cart
+			return this.incrementOrderProductStats(ctx, order)
+				.then(() => ctx.call("cart.delete"))
 				.then(() => { //(cart)
 
 					// 2. send email about order
@@ -218,6 +219,47 @@ module.exports = {
 					this.logger.info("order.orderAfterAcceptedActions no subscriptions");
 					return true;
 				});
+		},
+
+		/**
+		 * Denormalize sold counts onto products for bestsellers queries.
+		 * @param {*} ctx
+		 * @param {Object} order
+		 * @returns {Promise<boolean>}
+		 */
+		incrementOrderProductStats(ctx, order) {
+			const items = Array.isArray(order?.items) ? order.items : [];
+			const updates = [];
+
+			for (const item of items) {
+				if (!item || item.type === "subscription") {
+					continue;
+				}
+				const amount = Number(item.amount);
+				if (!Number.isFinite(amount) || amount <= 0) {
+					continue;
+				}
+				const productId = item._id ? String(item._id) : (item.id ? String(item.id) : null);
+				const orderCode = item.orderCode ? String(item.orderCode) : null;
+				if (!productId && !orderCode) {
+					continue;
+				}
+				updates.push(
+					ctx.call("products.incrementOrderedStats", {
+						productId: productId || undefined,
+						orderCode: productId ? undefined : orderCode,
+						amount
+					}).catch(err => {
+						this.logger.error("orders.incrementOrderProductStats item error:", err);
+						return false;
+					})
+				);
+			}
+
+			if (updates.length === 0) {
+				return Promise.resolve(true);
+			}
+			return Promise.all(updates).then(() => true);
 		},
 
 

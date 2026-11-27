@@ -112,6 +112,12 @@ describe("pages helpers", () => {
 		expect(service.getPageFunctions("{{{getProductsById(123)}}}")).toEqual([
 			{ method: "getProductsById", params: ["123"] },
 		]);
+		expect(service.getPageFunctions(
+			"{{{getProductsById(A;B)}}} <p>x</p> {{{getProductsById(bestsellers-5)}}}"
+		)).toEqual([
+			{ method: "getProductsById", params: ["A", "B"] },
+			{ method: "getProductsById", params: ["bestsellers-5"] },
+		]);
 		expect(service.checkAndRunPageFunctions({}, { data: { blocks: [{}] } }, "en")).toBeUndefined();
 	});
 

@@ -176,7 +176,7 @@ module.exports = {
 		 * @param {*} content 
 		 */
 		getPageFunctions(content) {
-			let re = /\{\{\{(.*)\((.*)\)\}\}\}/g;
+			let re = /\{\{\{([a-zA-Z][\w]*)\(([^)]*)\)\}\}\}/g;
 			let m;
 			let results = [];
 

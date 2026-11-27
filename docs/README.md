@@ -14,6 +14,7 @@ Deep guides live in the **[GitHub wiki](https://github.com/StretchShop/StretchSh
 | [../services/orders/README.order-statuses.md](../services/orders/README.order-statuses.md) | `order.status` vs payment/product/subscription statuses |
 | [../services/orders/README.after-paid-actions.md](../services/orders/README.after-paid-actions.md) | Unified `afterPaidActions` hook after payment (products + subscriptions) |
 | [ssr.md](ssr.md) | Cached Vue SSR HTML for anonymous public pages |
+| [page-functions-products-slider.md](page-functions-products-slider.md) | Page placeholders `{{{getProductsById(...)}}}` — tokens, tags, bestsellers |
 | [../resources/settings/README.md](../resources/settings/README.md) | Pointers to business / orders / locals JSON |
 
 ## Wiki map
@@ -28,4 +29,5 @@ Start at [Home](https://github.com/StretchShop/StretchShop/wiki/Home). The pages
 - [Automated testing](https://github.com/StretchShop/StretchShop/wiki/Automated-testing)
 - [API](https://github.com/StretchShop/StretchShop/wiki/API)
 - [After paid actions](https://github.com/StretchShop/StretchShop/wiki/After-paid-actions)
+- [Products slider](https://github.com/StretchShop/StretchShop/wiki/Products-slider) — Editor.js page carousels / `getProductsById`
 - [Security](https://github.com/StretchShop/StretchShop/wiki/Security)

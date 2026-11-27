@@ -189,6 +189,109 @@ describe("pages getProductsById", () => {
 		}, ["MISSING"]);
 		expect(result).toEqual({ name: "getProductsById", data: [], template: "ProductBox" });
 	});
+
+	it("parses exact codes and keyword tokens with count bounds", () => {
+		const pageCore = require("../../../services/pages/methods/core.methods");
+		const service = { ...pageCore.methods };
+		const parsed = service.parseProductSliderTokens([
+			"POC421T",
+			"bestsellers-5",
+			"sale-3",
+			"bestoffer-2",
+			"latest-0",
+			"latest-25",
+			"toppick-2",
+		]);
+		expect(parsed.exactCodes).toEqual(["POC421T", "latest-0", "latest-25"]);
+		expect(parsed.sequence).toEqual([
+			{ type: "exact", code: "POC421T" },
+			{ type: "keyword", keyword: "bestsellers", count: 5 },
+			{ type: "keyword", keyword: "sale", count: 3 },
+			{ type: "keyword", keyword: "bestoffer", count: 2 },
+			{ type: "exact", code: "latest-0" },
+			{ type: "exact", code: "latest-25" },
+			{ type: "keyword", keyword: "toppick", count: 2 },
+		]);
+	});
+
+	it("merges exact and keyword products in token order without duplicates", async () => {
+		const pageCore = require("../../../services/pages/methods/core.methods");
+		const service = {
+			logger: { info() {}, warn() {}, error() {} },
+			priceByUser: (product) => product,
+			...pageCore.methods,
+		};
+		const exactProducts = [
+			{ _id: "1", orderCode: "POC421T", categories: ["cat-a"] },
+			{ _id: "2", orderCode: "MS012", categories: [] },
+		];
+		const bestsellerProducts = [
+			{ _id: "2", orderCode: "MS012", categories: [] },
+			{ _id: "3", orderCode: "BEST1", categories: ["cat-b"] },
+		];
+		const call = jest.fn((action, params) => {
+			if (action === "products.find") {
+				if (params?.query?.orderCode?.$in) {
+					return Promise.resolve(exactProducts);
+				}
+				if (params?.sort === "-data.stats.orderedNum") {
+					return Promise.resolve(bestsellerProducts);
+				}
+				return Promise.resolve([]);
+			}
+			if (action === "categories.findActive") {
+				return Promise.resolve([
+					{ pathSlug: "cat-a", name: { en: "A" } },
+					{ pathSlug: "cat-b", name: { en: "B" } },
+				]);
+			}
+			return Promise.resolve([]);
+		});
+
+		const result = await service.getProductsById({
+			meta: { user: { type: "user" } },
+			call,
+		}, ["POC421T", "bestsellers-2", "MS012"]);
+
+		expect(result.name).toBe("getProductsById");
+		// exact POC421T, then bestsellers (MS012 then BEST1), then exact MS012 skipped as duplicate
+		expect(result.data.map((p) => p.orderCode)).toEqual(["POC421T", "MS012", "BEST1"]);
+		expect(result.data[0].categoriesData["cat-a"].pathSlug).toBe("cat-a");
+		expect(call).toHaveBeenCalledWith(
+			"products.find",
+			expect.objectContaining({
+				sort: "-data.stats.orderedNum",
+				limit: 2,
+			})
+		);
+	});
+
+	it("resolves custom tag keywords via data.tags", async () => {
+		const pageCore = require("../../../services/pages/methods/core.methods");
+		const service = {
+			logger: { info() {}, warn() {}, error() {} },
+			priceByUser: (product) => product,
+			...pageCore.methods,
+		};
+		const call = jest.fn((action, params) => {
+			if (action === "products.find") {
+				expect(params.query.$and.some((clause) => clause["data.tags"] === "bestoffer")).toBe(true);
+				expect(params.limit).toBe(2);
+				return Promise.resolve([
+					{ _id: "a", orderCode: "A", categories: [] },
+					{ _id: "b", orderCode: "B", categories: [] },
+				]);
+			}
+			return Promise.resolve([]);
+		});
+
+		const result = await service.getProductsById({
+			meta: { user: { type: "user" } },
+			call,
+		}, ["bestoffer-2"]);
+
+		expect(result.data.map((p) => p.orderCode)).toEqual(["A", "B"]);
+	});
 });
 
 describe("service schemas and category detail", () => {

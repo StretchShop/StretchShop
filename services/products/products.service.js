@@ -160,5 +160,19 @@ module.exports = {
 		// 	if (this.broker.cacher)
 		// 		this.broker.cacher.clean(`${this.name}.*`);
 		// }
+	},
+
+	async started() {
+		try {
+			const collection = this.adapter?.collection;
+			if (!collection || typeof collection.createIndex !== "function") {
+				return;
+			}
+			await collection.createIndex({ "data.stats.orderedNum": -1 });
+			await collection.createIndex({ "data.tags": 1 });
+			this.logger.info("products indexes ensured: data.stats.orderedNum, data.tags");
+		} catch (err) {
+			this.logger.warn("products indexes setup skipped/failed:", err?.message || err);
+		}
 	}
 };
