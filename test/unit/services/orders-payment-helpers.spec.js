@@ -157,6 +157,43 @@ describe("order payment helpers", () => {
 		expect(result.einvoice).toEqual(einvoice);
 		expect(order.invoice.einvoice).toEqual(einvoice);
 	});
+
+	it("invokes afterPaidActions with payment context when order is paid", async () => {
+		const afterPaidActions = jest.fn();
+		const afterPaidUserUpdates = jest.fn().mockResolvedValue({ user: null });
+		const svc = createService({ afterPaidActions, afterPaidUserUpdates });
+		const paymentData = { id: "pi_1", status: "succeeded", amount: 20 };
+		const order = {
+			_id: "ord-1",
+			status: "paid",
+			dates: { datePaid: new Date() },
+			invoice: {},
+			data: { paymentData: {} },
+		};
+		await svc.orderPaymentReceived({}, order, paymentData, "stripe", "products");
+		expect(afterPaidUserUpdates).toHaveBeenCalled();
+		expect(afterPaidActions).toHaveBeenCalledWith(
+			expect.objectContaining({ _id: "ord-1", status: "paid" }),
+			{},
+			expect.objectContaining({
+				paymentData,
+				paymentProvider: "stripe",
+				action: "products",
+			})
+		);
+	});
+
+	it("does not invoke afterPaidActions when invoice was already sent", async () => {
+		const afterPaidActions = jest.fn();
+		const svc = createService({ afterPaidActions });
+		await svc.orderPaymentReceived({}, {
+			_id: "ord-1",
+			status: "paid",
+			dates: { emailPaidSent: new Date(), datePaid: new Date() },
+			invoice: { id: "INV-1" },
+		}, { id: "pi_1" }, "stripe", "products");
+		expect(afterPaidActions).not.toHaveBeenCalled();
+	});
 });
 
 describe("stripe helper methods", () => {

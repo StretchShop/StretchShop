@@ -353,6 +353,49 @@ module.exports = {
 						return this.Promise.reject(new MoleculerClientError("Products rebuild count error", 422, "", []));
 					});
 			}
+		},
+
+		/**
+		 * Increment denormalized ordered count used by bestsellers page-function queries.
+		 * Internal use from orderAfterAcceptedActions.
+		 */
+		incrementOrderedStats: {
+			visibility: "public",
+			params: {
+				productId: { type: "string", optional: true },
+				orderCode: { type: "string", optional: true },
+				amount: { type: "number", convert: true }
+			},
+			async handler(ctx) {
+				const amount = Number(ctx.params.amount);
+				if (!Number.isFinite(amount) || amount <= 0) {
+					return false;
+				}
+				if (!ctx.params.productId && !ctx.params.orderCode) {
+					return false;
+				}
+
+				const filter = ctx.params.productId
+					? { _id: this.fixStringToId(ctx.params.productId) }
+					: { orderCode: ctx.params.orderCode };
+				const update = { $inc: { "data.stats.orderedNum": amount } };
+
+				try {
+					if (this.adapter?.collection?.updateOne) {
+						const result = await this.adapter.collection.updateOne(filter, update);
+						return result?.modifiedCount > 0 || result?.matchedCount > 0;
+					}
+					if (ctx.params.productId && typeof this.adapter?.updateById === "function") {
+						await this.adapter.updateById(ctx.params.productId, update);
+						return true;
+					}
+					this.logger.warn("products.incrementOrderedStats - no supported adapter update path");
+					return false;
+				} catch (err) {
+					this.logger.error("products.incrementOrderedStats error:", err);
+					return false;
+				}
+			}
 		}
 
 	}

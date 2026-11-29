@@ -11,6 +11,9 @@ module.exports = {
 		"^slug$": "<rootDir>/test/mocks/slug.js",
 		"^cookie$": "<rootDir>/test/mocks/cookie.js",
 		"^bysquare/pay$": "<rootDir>/test/mocks/bysquare-pay.js",
+		// pdfmake 0.3 → pdfkit → fontkit (ESM-only); mock the CJS entry used by pdfprint.mixin
+		"^pdfmake/js/index$": "<rootDir>/test/mocks/pdfmake.js",
+		"^pdfmake$": "<rootDir>/test/mocks/pdfmake.js",
 	},
 	collectCoverageFrom: [
 		"services/**/*.js",

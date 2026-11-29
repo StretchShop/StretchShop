@@ -2,6 +2,9 @@
 
 process.env.NODE_ENV = "test";
 
+// dotenv 16+/18 logs "injected env" to console.error by default; quiet it in tests
+process.env.DOTENV_CONFIG_QUIET = "true";
+
 if (!process.env.JWT_SECRET) {
 	process.env.JWT_SECRET = "test-jwt-secret";
 }

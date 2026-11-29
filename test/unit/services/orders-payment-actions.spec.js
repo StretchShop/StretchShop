@@ -213,14 +213,24 @@ describe("orders fulfillment actions", () => {
 			Promise,
 			requireAdmin: HelpersMixin.methods.requireAdmin,
 			orderPaymentReceived: jest.fn().mockResolvedValue({ paid: true }),
-			afterPaidActions: jest.fn(),
 			adapter: { findById: jest.fn().mockResolvedValue(order) },
 		};
 		const result = await fulfillmentMixin.actions.paid.handler.call(service, {
 			params: { orderId: "ord-1" },
 			meta: { user: { type: "admin", _id: "admin-1" } },
 		});
-		expect(service.orderPaymentReceived).toHaveBeenCalled();
+		expect(service.orderPaymentReceived).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ status: "paid" }),
+			expect.objectContaining({
+				description: "Marked as Paid by Admin by Generating Invoice",
+				status: "succeeded",
+				amount: 20,
+				userId: "admin-1",
+			}),
+			"admin",
+			"products"
+		);
 		expect(result).toEqual({ paid: true });
 	});
 

@@ -73,7 +73,7 @@ module.exports = {
 			let pageSlugArray = String(pageSlug || "").split("---");
 			let pageName = sanitizePathSegment(pageSlugArray[0]);
 			let templateName = "_default";
-			if ( pageSlugArray.length>1 ) {
+			if (pageSlugArray.length > 1) {
 				templateName = sanitizePathSegment(pageSlugArray[1]);
 			}
 			const pagesRoot = pathResolve(this.settings.paths.resources, "pages");
@@ -139,7 +139,7 @@ module.exports = {
 			}
 			result.global.parentCategoryDetail = parentCategoryDetail;
 			return result;
-		}, 
+		},
 
 
 		/**
@@ -149,16 +149,16 @@ module.exports = {
 		 * @param {*} page 
 		 */
 		checkAndRunPageFunctions(ctx, page, lang) {
-			if ( page && page.data && page.data.blocks[0] && page.data.blocks[0][lang] ) {
+			if (page && page.data && page.data.blocks[0] && page.data.blocks[0][lang]) {
 				let pageFunctions = this.getPageFunctions(page.data.blocks[0][lang]);
 				this.logger.info("pages.checkAndRunPageFunctions() - pageFunctions: ", pageFunctions);
 
-				if (pageFunctions && pageFunctions.length>0) {
+				if (pageFunctions && pageFunctions.length > 0) {
 					let promises = [];
 					for (let pfi in pageFunctions) {
 						let pf = pageFunctions[pfi];
-						if ( PAGE_FUNCTION_ALLOWLIST.has(pf.method) && typeof this[pf.method] === "function" ) {
-							promises.push( this[pf.method](ctx, pf.params) );
+						if (PAGE_FUNCTION_ALLOWLIST.has(pf.method) && typeof this[pf.method] === "function") {
+							promises.push(this[pf.method](ctx, pf.params));
 						}
 					}
 					return Promise.all(promises).then((values) => {
@@ -171,21 +171,21 @@ module.exports = {
 
 
 		/**
-		 * Get page functions form its content - eg. {{{getBestsellers(latest)}}}
+		 * Get page functions form its content - eg. {{{getProductsById(123)}}}
 		 * 
 		 * @param {*} content 
 		 */
 		getPageFunctions(content) {
-			let re = /\{\{\{(.*)\((.*)\)\}\}\}/g;
+			let re = /\{\{\{([a-zA-Z][\w]*)\(([^)]*)\)\}\}\}/g;
 			let m;
 			let results = [];
-			
+
 			do {
 				m = re.exec(content);
 				if (m) {
-					let result = { 
-						method: m[1], 
-						params: m[2] 
+					let result = {
+						method: m[1],
+						params: m[2]
 					};
 					result.params = result.params.split(";");
 					results.push(result);
@@ -216,21 +216,21 @@ module.exports = {
 
 		filterOnlyActivePages(query, ctx) {
 			// display only active pages (admin can see all)
-			if (ctx.meta && ctx.meta.user && ctx.meta.user.type=="admin") {
+			if (ctx.meta && ctx.meta.user && ctx.meta.user.type == "admin") {
 				return query;
 			}
 			query["$and"].push({
-				"$or": [ 
+				"$or": [
 					{ "activity.start": { "$exists": false } },
 					{ "activity.start": null },
 					{ "activity.start": { "$lte": new Date() } }
-				] 
+				]
 			});
 			query["$and"].push({
-				"$or": [ 
+				"$or": [
 					{ "activity.end": { "$exists": false } },
 					{ "activity.end": null },
-					{ "activity.end": { "$gte": new Date()} }
+					{ "activity.end": { "$gte": new Date() } }
 				]
 			});
 			return query;

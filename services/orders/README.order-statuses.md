@@ -73,3 +73,8 @@ Defined in `constants/subscription.constants.js`.
 | 5 | `paused` | Paused |
 | 6 | `canceled` | Canceled |
 | 7 | `failed` | Payment failed |
+
+## Related
+
+- [README.after-paid-actions.md](./README.after-paid-actions.md) — what runs after `order.status` becomes `paid` (webhooks, admin mark paid, subscriptions)
+- Wiki: [After paid actions](https://github.com/StretchShop/StretchShop/wiki/After-paid-actions)

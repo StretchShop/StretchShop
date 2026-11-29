@@ -1,6 +1,7 @@
 "use strict";
 
 const subscriptionMethods = require("../../../services/orders/methods/subscription.methods");
+const paymentMethods = require("../../../services/orders/methods/order-payment.methods");
 
 function createService(extra = {}) {
 	return {
@@ -19,6 +20,7 @@ function createService(extra = {}) {
 		entityChanged: jest.fn(),
 		afterPaidUserUpdates: jest.fn(),
 		afterPaidActions: jest.fn(),
+		invokeAfterPaidActions: paymentMethods.methods.invokeAfterPaidActions,
 		adapter: {
 			updateById: jest.fn((id, update) => Promise.resolve({ _id: id, ...update.$set })),
 		},
@@ -111,6 +113,15 @@ describe("order subscription methods", () => {
 		const result = await service.subscriptionPaymentReceived(ctx, sampleSubscription());
 		expect(result.success).toBe(true);
 		expect(service.updateSubscriptionAfterPaid).toHaveBeenCalled();
+		expect(service.afterPaidActions).toHaveBeenCalledWith(
+			expect.objectContaining({ status: "paid" }),
+			ctx,
+			expect.objectContaining({
+				action: "subscription",
+				subscription: expect.objectContaining({ _id: "sub-1" }),
+			})
+		);
+		expect(service.afterPaidUserUpdates).toHaveBeenCalled();
 	});
 
 	it("creates a later subscription invoice order", async () => {

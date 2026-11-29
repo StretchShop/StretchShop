@@ -8,7 +8,6 @@ const DbService = require("../../mixins/db.mixin");
 const CacheCleanerMixin = require("../../mixins/cache.cleaner.mixin");
 const HelpersMixin = require("../../mixins/helpers.mixin");
 const priceLevels = require("../../mixins/price.levels.mixin");
-const SettingsMixin = require("../../mixins/settings.mixin");
 const sppf = require("../../mixins/subproject.helper");
 
 // methods
@@ -85,15 +84,18 @@ module.exports = {
 			type: { type: "string", min: 3 }, // product, subscription
 			subtype: { type: "string", min: 3, optional: true }, // digital, physical
 			externalId: { type: "string", min: 3 },
-			orderCode: {type: "string", optional: true, min: 3 },
-			variationGroupId: {type: "string", optional: true },
-			slug: {type: "string", optional: true },
-			publisher: {type: "string", min: 3 },
-			sellers: { type: "array", optional: true, items:
-				{ type: "object", props: {
-					name: { type: "string", optional: true },
-					email: { type: "string", min: 8 }
-				} }
+			orderCode: { type: "string", optional: true, min: 3 },
+			variationGroupId: { type: "string", optional: true },
+			slug: { type: "string", optional: true },
+			publisher: { type: "string", min: 3 },
+			sellers: {
+				type: "array", optional: true, items:
+				{
+					type: "object", props: {
+						name: { type: "string", optional: true },
+						email: { type: "string", min: 8 }
+					}
+				}
 			},
 			country: { type: "string", min: 2, optional: true },
 			name: { type: "object" },
@@ -101,39 +103,49 @@ module.exports = {
 			descriptionLong: { type: "object", optional: true },
 			price: { type: "number" },
 			tax: { type: "number", optional: true },
-			priceLevels: { type: "object", optional: true, props: {
-				/*
-				{
-					"user": {
-						"partner": {
-							"type": "calculated", // calculated, defined
-							"price": 12.5
+			priceLevels: {
+				type: "object", optional: true, props: {
+					/*
+					{
+						"user": {
+							"partner": {
+								"type": "calculated", // calculated, defined
+								"price": 12.5
+							}
 						}
 					}
+					*/
+					// prop names from business.priceLevels.validUserTypes
+					// and exact price for that type
 				}
-				*/
-				// prop names from business.priceLevels.validUserTypes
-				// and exact price for that type
-			} },
-			properties: { type: "object", optional: true, props: {
-			} },
-			data: { type: "object", optional: true, props: {
-			} },
+			},
+			properties: {
+				type: "object", optional: true, props: {
+				}
+			},
+			data: {
+				type: "object", optional: true, props: {
+				}
+			},
 			categories: { type: "array", items: "string", optional: true }, // category paths
 			stockAmount: { type: "number", optional: true },
 			expectedDate: { type: "date", optional: true },
 			expectedCount: { type: "number", optional: true },
-			dates: { type: "object", optional: true, props: {
-				dateCreated: { type: "date", optional: true },
-				dateUpdated: { type: "date", optional: true },
-				dateSynced: { type: "date", optional: true },
-			}},
+			dates: {
+				type: "object", optional: true, props: {
+					dateCreated: { type: "date", optional: true },
+					dateUpdated: { type: "date", optional: true },
+					dateSynced: { type: "date", optional: true },
+				}
+			},
 			note: { type: "string", optional: true },
-			activity: { type: "object", optional: true, props: {
-				start: { type: "date", optional: true },
-				end: { type: "date", optional: true }
-			}},
-		}, 
+			activity: {
+				type: "object", optional: true, props: {
+					start: { type: "date", optional: true },
+					end: { type: "date", optional: true }
+				}
+			},
+		},
 
 		// ------------- PRODUCTS VARIABLES AND SETTINGS -------------
 
@@ -148,5 +160,19 @@ module.exports = {
 		// 	if (this.broker.cacher)
 		// 		this.broker.cacher.clean(`${this.name}.*`);
 		// }
+	},
+
+	async started() {
+		try {
+			const collection = this.adapter?.collection;
+			if (!collection || typeof collection.createIndex !== "function") {
+				return;
+			}
+			await collection.createIndex({ "data.stats.orderedNum": -1 });
+			await collection.createIndex({ "data.tags": 1 });
+			this.logger.info("products indexes ensured: data.stats.orderedNum, data.tags");
+		} catch (err) {
+			this.logger.warn("products indexes setup skipped/failed:", err?.message || err);
+		}
 	}
 };
