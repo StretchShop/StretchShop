@@ -1,5 +1,6 @@
 "use strict";
 
+const os = require("os");
 const { MongoClient } = require("mongodb");
 const { useRedisCacher } = require("../mixins/env.helpers");
 
@@ -56,7 +57,10 @@ module.exports = {
 		async pingMongo(mongoUri) {
 			let client;
 			try {
-				client = new MongoClient(mongoUri, { serverSelectionTimeoutMS: 3000 });
+				client = new MongoClient(mongoUri, {
+					serverSelectionTimeoutMS: 3000,
+					runtimeAdapters: { os },
+				});
 				await client.connect();
 				await client.db().admin().command({ ping: 1 });
 				return "ok";

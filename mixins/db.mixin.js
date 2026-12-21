@@ -8,15 +8,12 @@ const DbService	= require("moleculer-db");
 
 module.exports = function(collection) {
 	if (process.env.MONGO_URI) {
-		// Mongo adapter
-		const MongoAdapter = require("moleculer-db-adapter-mongo");
+		// Mongo adapter (driver 7+, MongoDB 7 and later)
+		const MongoAdapter = require("../modules/mongo-adapter");
 
 		return {
 			mixins: [DbService],
-			adapter: new MongoAdapter(process.env.MONGO_URI, { 
-				useNewUrlParser: true,
-				useUnifiedTopology: true
-			}),
+			adapter: new MongoAdapter(process.env.MONGO_URI),
 			collection,
 			methods: {
 				fixStringToId(idString) {
