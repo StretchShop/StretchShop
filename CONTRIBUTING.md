@@ -89,6 +89,9 @@ License of contributions is [GPL-3.0](LICENSE), same as the project.
 
 | Place | What belongs there |
 |-------|--------------------|
+| [AGENTS.md](AGENTS.md) | Orientation for humans and coding agents (layout, commands, pitfalls) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Non-obvious product and engineering rules |
+| `services/*/README.md`, [modules/README.md](modules/README.md) | Domain notes next to the code |
 | [Wiki](https://github.com/StretchShop/StretchShop/wiki) | Install, architecture, services, setup, contribute |
 | `README.md` | Project intro and pointers |
 | `docs/openapi/` | Live OpenAPI generation and SwaggerHub sync |

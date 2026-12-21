@@ -35,6 +35,9 @@ MongoDB 7 must be running (`MONGO_URI`, default `mongodb://localhost:27017/stret
 
 | Topic | Where |
 |-------|--------|
+| Agent / contributor orientation | [AGENTS.md](AGENTS.md) |
+| Non-obvious rules (decision log) | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| Domain notes (per service) | `services/*/README.md`, [modules/README.md](modules/README.md) |
 | Install, architecture, services, setup | [StretchShop Wiki](https://github.com/StretchShop/StretchShop/wiki) |
 | Where code lives (`services`, `modules`, `scripts`, `mixins`) | [Code layout](https://github.com/StretchShop/StretchShop/wiki/Code-layout) |
 | Environment variables | [Environment setup](https://github.com/StretchShop/StretchShop/wiki/Environment-setup) and [`.env.example`](.env.example) |

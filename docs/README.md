@@ -6,16 +6,20 @@ Deep guides live in the **[GitHub wiki](https://github.com/StretchShop/StretchSh
 
 | Document | Contents |
 |----------|----------|
+| [../AGENTS.md](../AGENTS.md) | Orientation for humans and coding agents |
+| [DECISIONS.md](DECISIONS.md) | Non-obvious rules (decision log) |
 | [../README.md](../README.md) | Project intro, quick start |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Setup, tests, pull requests |
 | [../SECURITY.md](../SECURITY.md) | Vulnerability reporting |
 | [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | Community standards |
 | [openapi/README.md](openapi/README.md) | Runtime Swagger UI, OpenAPI build/export |
+| [../services/orders/README.md](../services/orders/README.md) | Orders domain index (+ status / after-paid docs) |
 | [../services/orders/README.order-statuses.md](../services/orders/README.order-statuses.md) | `order.status` vs payment/product/subscription statuses |
 | [../services/orders/README.after-paid-actions.md](../services/orders/README.after-paid-actions.md) | Unified `afterPaidActions` hook after payment (products + subscriptions) |
 | [ssr.md](ssr.md) | Cached Vue SSR HTML for anonymous public pages |
 | [page-functions-products-slider.md](page-functions-products-slider.md) | Page placeholders `{{{getProductsById(...)}}}` — tokens, tags, bestsellers |
 | [../resources/settings/README.md](../resources/settings/README.md) | Pointers to business / orders / locals JSON |
+| `../services/*/README.md` | Per-domain notes (api, products, pages, cart, …) |
 
 ## Wiki map
 
