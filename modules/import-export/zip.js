@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const zlib = require("zlib");
 
@@ -13,7 +15,9 @@ const zlib = require("zlib");
  * @returns {Buffer}
  */
 function createZip(files) {
+	/** @type {Buffer[]} */
 	const localParts = [];
+	/** @type {Buffer[]} */
 	const centralParts = [];
 	let offset = 0;
 
@@ -79,6 +83,7 @@ function createZip(files) {
  * @returns {Record<string, Buffer>}
  */
 function extractZip(buffer) {
+	/** @type {Record<string, Buffer>} */
 	const out = {};
 	let i = 0;
 	const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
@@ -121,6 +126,10 @@ const CRC_TABLE = (() => {
 	return table;
 })();
 
+/**
+ * @param {Buffer} buf
+ * @returns {number}
+ */
 function crc32(buf) {
 	let c = 0xffffffff;
 	for (let i = 0; i < buf.length; i++) {

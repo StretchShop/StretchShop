@@ -15,6 +15,7 @@ cp .env.example .env   # then set secrets for anything beyond local demo
 npm install            # postinstall loads demo data
 npm run dev            # monolith + REPL → http://localhost:3000
 npm run lint
+npm run typecheck      # tsc --noEmit; only files with // @ts-check
 npm test               # Jest; coverage from services/, mixins/, modules/; fail < 60% statements/lines
 ```
 
@@ -72,7 +73,8 @@ Index: [services/README.md](services/README.md).
 
 ## Conventions that are easy to break
 
-- **JavaScript CommonJS**: tabs, double quotes, semicolons (`eslint.config.js`).
+- **JavaScript CommonJS**: tabs, double quotes, semicolons (`eslint.config.js`). Runtime stays `.js`; TypeScript is a dev-only checker.
+- JSDoc: put `// @ts-check` on the **first line**, before `"use strict";`. Prefer named typedefs over `{Object}` / `{*}`. Moleculer methods need `@this`. Shared shapes live in `types/`. Detail: [docs/jsdoc.md](docs/jsdoc.md).
 - Prefer `MoleculerClientError` for client-facing failures.
 - **Products ≠ pages**: sellable SKUs are `products` (keyed by `orderCode` / stock model); CMS URLs are `pages`. See products README and [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Statuses**: `order.status`, product line statuses, and subscription payment statuses are **different lists**. Use [services/orders/README.order-statuses.md](services/orders/README.order-statuses.md).
@@ -85,6 +87,7 @@ Index: [services/README.md](services/README.md).
 ## Tests and PRs
 
 - Unit tests: `test/unit/**/*.spec.js`. Keep coverage threshold green when changing `services/`, `mixins/`, or `modules/`.
+- Keep `npm run typecheck` green. New or edited functions in `@ts-check` files get JSDoc with real types.
 - Do not commit `coverage/`, `.env`, or customer data.
 - Larger behavior changes: open an issue first when practical ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
@@ -93,6 +96,7 @@ Index: [services/README.md](services/README.md).
 | Doc | Role |
 |-----|------|
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Non-obvious product/engineering rules |
+| [docs/jsdoc.md](docs/jsdoc.md) | JSDoc, `@ts-check`, and `npm run typecheck` |
 | [README.md](README.md) | Install pointers |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, lint, PR checklist |
 | [Wiki](https://github.com/StretchShop/StretchShop/wiki) | Architecture, setup, API, security |

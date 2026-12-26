@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const crypto = require("crypto");
@@ -9,10 +10,21 @@ const MFA_MAX_ATTEMPTS = 5;
 const MFA_RESEND_COOLDOWN_MS = 60 * 1000;
 const MFA_MAX_SENDS = 5;
 
+/**
+ * @param {any} secret
+ * @param {any} challengeId
+ * @param {any} code
+  * @returns {any}
+ */
 function hashMfaCode(secret, challengeId, code) {
 	return crypto.createHmac("sha256", String(secret)).update(`${challengeId}:${code}`).digest("hex");
 }
 
+/**
+ * @param {import("../../../types/domain").StretchShopSessionUser} user
+ * @param {import("../../../types/domain").StretchShopContext} ctx
+  * @returns {any}
+ */
 function userLanguage(user, ctx) {
 	let lang = user?.settings?.language || ctx?.meta?.localsDefault?.lang || "en";
 	if (lang && typeof lang === "object") {
@@ -24,6 +36,8 @@ function userLanguage(user, ctx) {
 	return String(lang);
 }
 
+/**
+ */
 function invalidMfaError() {
 	return new MoleculerClientError(
 		"Invalid or expired code",
@@ -33,6 +47,8 @@ function invalidMfaError() {
 	);
 }
 
+/**
+ */
 function mfaSendFailedError() {
 	return new MoleculerClientError(
 		"Could not send sign-in code",
@@ -42,6 +58,8 @@ function mfaSendFailedError() {
 	);
 }
 
+/**
+ */
 function mfaResendCooldownError() {
 	return new MoleculerClientError(
 		"Please wait before requesting another code",
@@ -55,7 +73,8 @@ module.exports = {
 	methods: {
 		/**
 		 * @param {boolean} remember
-		 * @returns {{ code: string, mfa: object }}
+		 * @returns {{ code: string, mfa: any }}
+		 * @this {import("moleculer").Service}
 		 */
 		createMfaChallenge(remember) {
 			const challengeId = crypto.randomBytes(32).toString("hex");
@@ -75,8 +94,9 @@ module.exports = {
 
 		/**
 		 * New code on an existing challenge. Keeps challengeId, expiry, and remember.
-		 * @param {object} mfa
-		 * @returns {{ code: string, mfa: object }}
+		 * @param {any} mfa
+		 * @returns {{ code: string, mfa: any }}
+		 * @this {import("moleculer").Service}
 		 */
 		rotateMfaCode(mfa) {
 			const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
@@ -90,6 +110,12 @@ module.exports = {
 			return { code, mfa: next };
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} mfa
+		 * @param {any} code
+		 * @returns {any}
+		 */
 		mfaCodeMatches(mfa, code) {
 			if (!mfa?.codeHash || !mfa?.challengeId || code == null) {
 				return false;
@@ -102,6 +128,11 @@ module.exports = {
 			return crypto.timingSafeEqual(Buffer.from(actual, "utf8"), Buffer.from(expected, "utf8"));
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} mfa
+		 * @returns {any}
+		 */
 		isMfaExpired(mfa) {
 			if (!mfa?.expiresAt) {
 				return true;
@@ -109,18 +140,38 @@ module.exports = {
 			return new Date(mfa.expiresAt).getTime() <= Date.now();
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} mfa
+		 * @returns {any}
+		 */
 		mfaAttemptsExhausted(mfa) {
 			return (mfa?.attempts || 0) >= MFA_MAX_ATTEMPTS;
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} mfa
+		 * @returns {any}
+		 */
 		mfaShouldLockAfterFailure(mfa) {
 			return (mfa?.attempts || 0) >= MFA_MAX_ATTEMPTS - 1;
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} mfa
+		 * @returns {any}
+		 */
 		mfaSendsExhausted(mfa) {
 			return (mfa?.sends || 1) >= MFA_MAX_SENDS;
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} mfa
+		 * @returns {any}
+		 */
 		mfaResendCoolingDown(mfa) {
 			if (!mfa?.sentAt) {
 				return false;
@@ -132,6 +183,7 @@ module.exports = {
 		 * Plaintext code in the response only for local/CI when explicitly enabled.
 		 * @param {string} code
 		 * @returns {string|undefined}
+		 * @this {import("moleculer").Service}
 		 */
 		peekMfaDebugCode(code) {
 			if (isNonProductionEnv() && process.env.MFA_DEBUG_RETURN_CODE === "1") {
@@ -140,7 +192,14 @@ module.exports = {
 			return undefined;
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} challengeId
+		 * @param {any} code
+		 * @returns {any}
+		 */
 		mfaChallengeResponse(challengeId, code) {
+			/** @type {any} */
 			const body = { mfaRequired: true, challengeId };
 			const debugCode = this.peekMfaDebugCode(code);
 			if (debugCode) {
@@ -153,6 +212,13 @@ module.exports = {
 		mfaSendFailedError,
 		mfaResendCooldownError,
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopSessionUser} user
+		 * @param {any} code
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		sendMfaCodeEmail(user, code, ctx) {
 			const emailSetup = {
 				settings: {
@@ -176,12 +242,18 @@ module.exports = {
 		/**
 		 * Tell both the previous and the new address that an admin sign-in email changed.
 		 * Failures are logged and do not reject the profile update.
+		 * @this {import("moleculer").Service}
+		 * @param {any} oldEmail
+		 * @param {any} newEmail
+		 * @param {import("../../../types/domain").StretchShopSessionUser} user
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		sendAdminEmailChanged(oldEmail, newEmail, user, ctx) {
 			const subject = (process.env.SITE_NAME || "StretchShop") + " - Sign-in email changed";
 			const langCode = userLanguage(user, ctx);
-			const recipients = [...new Set([oldEmail, newEmail].filter((address) => address && String(address).trim()))];
-			return Promise.all(recipients.map((to) => {
+			const recipients = [...new Set([oldEmail, newEmail].filter((/** @type {any} */ address) => address && String(address).trim()))];
+			return Promise.all(recipients.map((/** @type {any} */ to) => {
 				return ctx.call("users.sendEmail", {
 					settings: { to, subject },
 					functionSettings: { language: langCode },
@@ -191,7 +263,7 @@ module.exports = {
 						old_email: oldEmail,
 						new_email: newEmail,
 					},
-				}).catch((err) => {
+				}).catch((/** @type {any} */ err) => {
 					this.logger.error("users.sendAdminEmailChanged failed", err?.message || err);
 					return false;
 				});
@@ -200,8 +272,10 @@ module.exports = {
 
 		/**
 		 * Persist last-login metadata and drop any pending email challenge.
-		 * @param {object} user
-		 * @param {object} ctx
+		 * @param {any} user
+		 * @param {any} ctx
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		recordSuccessfulLogin(user, ctx) {
 			if (!user.dates) {
@@ -223,9 +297,11 @@ module.exports = {
 
 		/**
 		 * Reset the password-attempt bucket, bind the cart, and issue the session cookie.
-		 * @param {object} doc
-		 * @param {object} ctx
-		 * @param {{ keyExtra?: string }} [loginRate]
+		 * @this {import("moleculer").Service}
+		 * @param {any} doc
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} loginRate
+		 * @returns {any}
 		 */
 		issueLoginSession(doc, ctx, loginRate) {
 			const reset = loginRate
@@ -233,7 +309,7 @@ module.exports = {
 				: Promise.resolve();
 			return reset
 				.then(() => this.transformDocuments(ctx, {}, doc))
-				.then((user) => {
+				.then((/** @type {any} */ user) => {
 					if (ctx.meta.cart) {
 						ctx.meta.cart.user = user._id;
 					}

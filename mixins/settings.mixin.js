@@ -47,8 +47,8 @@ module.exports = {
   /**
    * Defines and returns group for passed type
    * 
-   * @param {String} type 
-   * @returns {String}
+   * @param {string} type
+   * @returns {string}
    */
    getTypeGroup(type) {
     let result = "settings"; // aka "business"
@@ -75,10 +75,10 @@ module.exports = {
 
   /**
    * 
-   * @param {String} type 
-   * @param {Boolean} internal 
-   * @param {String} extraPath
-   * @returns {Object|null}
+   * @param {string} type
+   * @param {boolean} [internal]
+   * @param {string} [extraPath]
+   * @returns {any}
    */
   getSiteSettings(type, internal, extraPath) {
     internal = (typeof internal !== "undefined" && internal === true) ? internal : false;
@@ -124,10 +124,10 @@ module.exports = {
 
   /**
    * 
-   * @param {String} type 
-   * @param {String} group 
-   * @param {String} extraPath
-   * @returns {Object}
+   * @param {string} type
+   * @param {string} group
+   * @param {string} [extraPath]
+   * @returns {any}
    */
   getLatestData(type, group, extraPath) {
     let result = null;
@@ -152,9 +152,9 @@ module.exports = {
 
   /**
    * 
-   * @param {String} type 
-   * @param {String} extraPath
-   * @returns {Promise}
+   * @param {string} type
+   * @param {string} [extraPath]
+   * @returns {any}
    */
   readSettingFileSync(type, extraPath) {
     extraPath = (typeof internal !== "undefined" && extraPath !== "") ? extraPath + "/" : "";
@@ -178,8 +178,8 @@ module.exports = {
 
   /**
    * 
-   * @param {String} type 
-   * @returns {Object}
+   * @param {string} type
+   * @returns {any}
    */
   getOriginalSiteSettings(type) {
     if (validSettingTypes.indexOf(type) > -1) {
@@ -192,9 +192,9 @@ module.exports = {
   
   /**
    * 
-   * @param {String} type 
-   * @param {Object} data 
-   * @returns {Promise}
+   * @param {string} type
+   * @param {any} data
+   * @returns {any}
    */
   setSiteSettings(type, data) {
     if (validSettingTypes.indexOf(type) > -1) {
@@ -214,10 +214,10 @@ module.exports = {
   /**
    * Update variables and file with new data
    * 
-   * @param {String} type 
-   * @param {String} group 
-   * @param {Object} data 
-   * @returns {Promise}
+   * @param {string} type
+   * @param {string} group
+   * @param {any} data
+   * @returns {any}
    */
   updateSettings(type, group, data) {
     // update variable
@@ -233,10 +233,10 @@ module.exports = {
   /**
    * Update file with new data
    * 
-   * @param {String} type 
-   * @param {String} group 
-   * @param {Object} data 
-   * @returns {Promise}
+   * @param {string} type
+   * @param {string} group
+   * @param {any} data
+   * @returns {any}
    */
   updateSettingsFile(type, group, data) {
     data = this.addDynamicData(type, data);
@@ -257,9 +257,9 @@ module.exports = {
   /**
    * Add dynamic data to selected setting types
    * 
-   * @param {String} type 
-   * @param {Object} data 
-   * @returns {Object}
+   * @param {string} type
+   * @param {any} data
+   * @returns {any}
    */
   addDynamicData(type, data) {
     if (type === "orders") {
@@ -280,9 +280,9 @@ module.exports = {
   /**
    * Remove dynamic data from selected setting types
    * 
-   * @param {String} type 
-   * @param {Object} data 
-   * @returns {Object}
+   * @param {string} type
+   * @param {any} data
+   * @returns {any}
    */
   removeDynamicData(type, data) {
     if (type === "orders") {

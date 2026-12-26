@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const { MoleculerClientError } = require("moleculer").Errors;
 
@@ -23,7 +25,7 @@ const DENYLIST = new Set([
 ]);
 
 /**
- * @param {*} password
+ * @param {unknown} password
  * @returns {{ field: string, message: string } | null}
  */
 function getPasswordPolicyError(password) {
@@ -42,6 +44,9 @@ function getPasswordPolicyError(password) {
 	return null;
 }
 
+/**
+ * @param {unknown} password
+ */
 function assertPasswordPolicy(password) {
 	const err = getPasswordPolicyError(password);
 	if (err) {

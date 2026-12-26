@@ -1,7 +1,9 @@
+// @ts-check
 "use strict";
 
+
 const slugModule = require("slug");
-const slug = typeof slugModule === "function" ? slugModule : slugModule.default;
+const slug = typeof slugModule === "function" ? slugModule : (/** @type {any} */ (slugModule).default || slugModule);
 
 /**
  * Wrap a plain string as a localized StretchShop object.
@@ -37,10 +39,11 @@ function fromLocalized(value, lang = "en") {
 		return value;
 	}
 	if (typeof value === "object") {
-		if (value[lang]) {
-			return String(value[lang]);
+		const localized = /** @type {Record<string, unknown>} */ (value);
+		if (localized[lang]) {
+			return String(localized[lang]);
 		}
-		const first = Object.values(value).find((v) => v != null && String(v).trim() !== "");
+		const first = Object.values(localized).find((v) => v != null && String(v).trim() !== "");
 		return first != null ? String(first) : "";
 	}
 	return String(value);
@@ -92,9 +95,10 @@ function splitCategoryPath(pathText) {
  * Parse a simple CSV string into rows of objects (header → values).
  * Supports quoted fields and commas inside quotes.
  * @param {string} text
- * @returns {object[]}
+ * @returns {Record<string, string>[]}
  */
 function parseCsv(text) {
+	/** @type {Record<string, string>[]} */
 	const rows = [];
 	const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
 	if (!lines.length) {
@@ -108,6 +112,7 @@ function parseCsv(text) {
 			continue;
 		}
 		const cells = splitCsvLine(line);
+		/** @type {Record<string, string>} */
 		const row = {};
 		header.forEach((key, idx) => {
 			row[key] = cells[idx] != null ? cells[idx] : "";
@@ -149,13 +154,13 @@ function splitCsvLine(line) {
 /**
  * Serialize rows to CSV text.
  * @param {string[]} headers
- * @param {object[]} rows
+ * @param {Record<string, unknown>[]} rows
  * @returns {string}
  */
 function serializeCsv(headers, rows) {
 	const lines = [headers.map(csvEscape).join(",")];
 	(rows || []).forEach((row) => {
-		lines.push(headers.map((h) => csvEscape(row[h] != null ? row[h] : "")).join(","));
+		lines.push(headers.map((h) => csvEscape(/** @type {string|number|boolean} */ (row[h] != null ? row[h] : ""))).join(","));
 	});
 	return lines.join("\n") + "\n";
 }
@@ -175,7 +180,7 @@ function csvEscape(value) {
 /**
  * Coerce XML parser value to array.
  * @param {*} value
- * @returns {Array}
+ * @returns {any[]}
  */
 function asArray(value) {
 	if (value == null) {

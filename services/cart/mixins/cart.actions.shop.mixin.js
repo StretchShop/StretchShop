@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -15,13 +16,18 @@ module.exports = {
 		 *
 		 * @actions
 		 *
-		 * @returns {Object} User cart entity with items
+		 * @returns {any} User cart entity with items
 		 */
 		me: {
 			cache: {
 				keys: ["#cookies.cart", "dateUpdated"],
 				ttl: 30
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				if (ctx.meta?.cart) {
 					if (!this.cartAccessible(ctx.meta.cart, ctx)) {
@@ -39,7 +45,7 @@ module.exports = {
 							hash: cartCookie
 						}
 					})
-						.then(found => {
+						.then((/** @type {any} */ found) => {
 							if (found && found.constructor === Array && found[0] && found[0].constructor !== Array) {
 								// cart found in datasource, save to meta
 								if (found && found.length > 0) {
@@ -63,7 +69,7 @@ module.exports = {
 								return this.createEmptyCart(ctx, cartCookie);
 							}
 						})
-						.catch(err => {
+						.catch((/** @type {any} */ err) => {
 							if (err instanceof MoleculerClientError) {
 								return this.Promise.reject(err);
 							}
@@ -83,7 +89,7 @@ module.exports = {
 		 * @param {Number} amount - amount to add
 		 * @param {Array} requirements - data that need to be filled for 
 		 *
-		 * @returns {Object} updated cart entity with items
+		 * @returns {any} updated cart entity with items
 		 */
 		add: {
 			cache: false,
@@ -92,6 +98,11 @@ module.exports = {
 				amount: { type: "number", positive: true },
 				requirements: { type: "array", optional: true }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				// 1. check if product with that properties exists and
 				// 2. if enough pieces are in the stock
@@ -100,7 +111,7 @@ module.exports = {
 						"_id": ctx.params.itemId
 					}
 				})
-					.then(productAvailable => {
+					.then((/** @type {any} */ productAvailable) => {
 						if (productAvailable && productAvailable.length > 0) {
 							productAvailable = productAvailable[0];
 							productAvailable._id = productAvailable._id.toString();
@@ -128,14 +139,14 @@ module.exports = {
 						}
 						return productAvailable;
 					})
-					.then(productAvailable => {
+					.then((/** @type {any} */ productAvailable) => {
 						// if requirements available, add them
 						productAvailable = this.addCartItemRequirements(ctx, productAvailable);
 
 						// manage cart
 						return this.addToCart(ctx, productAvailable);
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						console.error("cart.add error: ", err);
 						if (err instanceof MoleculerClientError) {
 							return this.Promise.reject(err);
@@ -153,7 +164,7 @@ module.exports = {
 		 * @param {String} itemId - id of item to delete - removes all items if not set
 		 * @param {number} amount - amount to remove - removes whole product if not set
 		 *
-		 * @returns {Object} updated cart entity with items
+		 * @returns {any} updated cart entity with items
 		 */
 		delete: {
 			cache: false,
@@ -161,10 +172,15 @@ module.exports = {
 				itemId: { type: "string", min: 3, optional: true },
 				amount: { type: "number", positive: true, optional: true }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				// get cart
 				return ctx.call("cart.me")
-					.then(cart => {
+					.then((/** @type {any} */ cart) => {
 						if (cart && cart.length > 0) {
 							cart = cart[0];
 						}
@@ -202,16 +218,16 @@ module.exports = {
 							// update cart in variable and datasource
 							ctx.meta.cart = cart;
 							return this.adapter.updateById(ctx.meta.cart._id, this.prepareForUpdate(cart))
-								.then(doc => this.transformDocuments(ctx, {}, doc))
-								.then(json => this.entityChanged("removed", json, ctx)
+								.then((/** @type {any} */ doc) => this.transformDocuments(ctx, {}, doc))
+								.then((/** @type {any} */ json) => this.entityChanged("removed", json, ctx)
 									.then(() => json))
-								.catch(err => {
+								.catch((/** @type {any} */ err) => {
 									console.error("cart.delete update error: ", err);
 									return this.Promise.reject(new MoleculerClientError("Can't update cart", 422, "", []));
 								});
 						}
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						console.error("cart.delete error: ", err);
 						return this.Promise.reject(new MoleculerClientError("Can't delete cart item", 422, "", []));
 					});
@@ -226,7 +242,7 @@ module.exports = {
 		 * @param {String} itemId - id of item to update - returns cart with unchanged items if not set
 		 * @param {number} amount - new amount - adds 1 if not set
 		 *
-		 * @returns {Object} updated cart entity with items
+		 * @returns {any} updated cart entity with items
 		 */
 		updateCartItemAmount: {
 			cache: false,
@@ -234,12 +250,17 @@ module.exports = {
 				itemId: { type: "string", min: 3, optional: true },
 				amount: { type: "number", positive: true, optional: true }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				ctx.params.itemId = (typeof ctx.params.itemId !== "undefined") ? ctx.params.itemId : null;
 				ctx.params.amount = (typeof ctx.params.amount !== "undefined") ? ctx.params.amount : 1;
 				// get cart
 				return ctx.call("cart.me")
-					.then(cart => {
+					.then((/** @type {any} */ cart) => {
 						if (cart && cart.length > 0) {
 							cart = cart[0];
 						}
@@ -283,16 +304,16 @@ module.exports = {
 							ctx.meta.cart = cart;
 							this.logger.info("cart.updateCartItemAmount - ctx.meta.cart: ", ctx.meta.cart);
 							return this.adapter.updateById(ctx.meta.cart._id, this.prepareForUpdate(cart))
-								.then(doc => this.transformDocuments(ctx, {}, doc))
-								.then(json => this.entityChanged("updated", json, ctx)
+								.then((/** @type {any} */ doc) => this.transformDocuments(ctx, {}, doc))
+								.then((/** @type {any} */ json) => this.entityChanged("updated", json, ctx)
 									.then(() => json))
-								.catch(err => {
+								.catch((/** @type {any} */ err) => {
 									console.error("cart.updateCartItemAmount update error: ", err);
 									return this.Promise.reject(new MoleculerClientError("Can't update cart", 422, "", []));
 								});
 						}
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						console.error("cart.updateCartItemAmount error: ", err);
 						if (err instanceof MoleculerClientError) {
 							return this.Promise.reject(err);
@@ -309,17 +330,22 @@ module.exports = {
 		 * @actions
 		 * @param {Object} cartNew - new cart object
 		 *
-		 * @returns {Object} updated cart entity with items
+		 * @returns {any} updated cart entity with items
 		 */
 		updateMyCart: {
 			cache: false,
 			params: {
 				cartNew: { type: "object" }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				// get user's cart
 				return ctx.call("cart.me")
-					.then(cart => {
+					.then((/** @type {any} */ cart) => {
 						if (cart && cart.length > 0) {
 							cart = cart[0];
 						}
@@ -338,10 +364,10 @@ module.exports = {
 						ctx.meta.cart = cart;
 						this.logger.info("cart.updateMyCart - newCart: ", cart);
 						return this.adapter.updateById(ctx.meta.cart._id, this.prepareForUpdate(cart))
-							.then(doc => this.transformDocuments(ctx, {}, doc))
-							.then(json => this.entityChanged("updated", json, ctx)
+							.then((/** @type {any} */ doc) => this.transformDocuments(ctx, {}, doc))
+							.then((/** @type {any} */ json) => this.entityChanged("updated", json, ctx)
 								.then(() => json))
-							.catch(err => {
+							.catch((/** @type {any} */ err) => {
 								console.error("cart.updateMyCart update error: ", err);
 								return this.Promise.reject(new MoleculerClientError("Can't update cart", 422, "", []));
 							});

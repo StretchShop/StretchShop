@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -10,12 +11,17 @@ module.exports = {
 		 * 
 		 * @param {String} - name of supplier
 		 * 
-		 * @returns {Object} specific response required by provider
+		 * @returns {any} specific response required by provider
 		 */
 		paymentWebhook: {
 			params: {
 				supplier: { type: "string", min: 3 }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const supplier = ctx.params.supplier?.toLowerCase();
 				this.logger.info("orders.paymentWebhook supplier:", supplier);
@@ -27,7 +33,7 @@ module.exports = {
 					return ctx.call("orders."+actionName, {
 						data: ctx.params
 					})
-						.then(result => {
+						.then((/** @type {any} */ result) => {
 							return result;
 						});
 				}
@@ -40,9 +46,14 @@ module.exports = {
 		 * 
 		 * @param {String} - name of supplier
 		 * 
-		 * @returns {Object} specific response required by provider
+		 * @returns {any} specific response required by provider
 		 */
 		paymentWebhookRaw: {
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				if (!ctx.params) { ctx.params = { params: {} }; }
 				if (!ctx.params.params) { ctx.params.params = { supplier: "stripe" }; }
@@ -63,7 +74,7 @@ module.exports = {
 					return ctx.call("orders."+actionName, {
 						data: ctx.meta.rawbody
 					})
-						.then(result => {
+						.then((/** @type {any} */ result) => {
 							return result;
 						});
 				}

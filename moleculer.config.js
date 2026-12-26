@@ -1,10 +1,16 @@
+// @ts-check
 "use strict";
+
 
 /**
  * Keep this file free of project `require()`s (e.g. mixins/*).
  * Moleculer hot-reload treats config dependencies as brokerRestart triggers;
  * on macOS fs.watch often emits spurious "change" events when watchers are
  * recreated after a restart, which causes an infinite restart loop.
+ */
+
+/**
+ * @returns {import("moleculer").CacherConfig}
  */
 function getCacherConfig() {
 	const useRedis = process.env.NODE_ENV === "production" && !!process.env.TRANSPORTER?.trim();
@@ -18,7 +24,7 @@ function getCacherConfig() {
 			options: {
 				prefix: process.env.CACHER_PREFIX || "stretchshop",
 				ttl: parseInt(process.env.CACHER_TTL || "3600", 10),
-				redis,
+				redis: /** @type {any} */ (redis),
 				maxParamsLength: 100,
 			},
 		};
@@ -31,6 +37,9 @@ function getCacherConfig() {
 	};
 }
 
+/**
+ * @param {import("moleculer").ServiceBroker} broker
+ */
 function replaceMoleculerCrashHandlers(broker) {
 	if (process.env.NODE_ENV === "test") {
 		return;
@@ -46,6 +55,7 @@ function replaceMoleculerCrashHandlers(broker) {
 	});
 }
 
+/** @type {import("moleculer").BrokerOptions & { timeout?: number }} */
 module.exports = {
 	timeout: 10000,
 	namespace: "stretchshop",

@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -37,12 +38,16 @@ module.exports = {
 		cronJobs: [{
 			name: "CartsCleaner",
 			cronTime: "0 1 * * *",
+			/**
+			 * @this {import("moleculer").Service}
+			 * @returns {any}
+		 */
 			onTick: function() {
 
 				this.logger.info("Starting to Clean up the Carts");
 
 				this.broker.call("cart.cleanCarts")
-					.then((data) => {
+					.then((/** @type {any} */ data) => {
 						this.logger.info("Carts Cleaned up", data);
 					});
 			}
@@ -98,6 +103,7 @@ module.exports = {
 	},
 
 	events: {
+		/** @this {import("moleculer").Service} */
 		"cache.clean.cart"() {
 			if (this.broker.cacher)
 				this.broker.cacher.clean(`${this.name}.*`);

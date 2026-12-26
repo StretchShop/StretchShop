@@ -53,10 +53,11 @@ The gateway listens on **http://localhost:3000**. Compiled SPA files in `public/
 
 ## Tests and lint
 
-CI (`.github/workflows/ci.yml`) runs on push to `main`/`master` and on pull requests: Node 22, MongoDB 7, `npm run lint`, then `npm test`.
+CI (`.github/workflows/ci.yml`) runs on push to `main`/`master` and on pull requests: Node 22, MongoDB 7, `npm run lint`, `npm run typecheck`, then `npm test`.
 
 ```bash
 npm run lint         # ESLint on services/ and modules/
+npm run typecheck    # tsc --noEmit; checks files that start with // @ts-check
 npm test             # Jest with coverage (test/unit/**/*.spec.js)
 ```
 
@@ -68,7 +69,8 @@ Do not commit `coverage/` output.
 
 ## Coding conventions
 
-- JavaScript (CommonJS). Tabs, double quotes, semicolons (`eslint.config.js`).
+- JavaScript (CommonJS). Tabs, double quotes, semicolons (`eslint.config.js`). Sources stay `.js`; do not rename them to TypeScript.
+- Type checking uses JSDoc plus `// @ts-check` on the first line of a file. Prefer named types from `types/` over `{Object}` and `{*}`. Add `@this` on Moleculer methods. See [docs/jsdoc.md](docs/jsdoc.md).
 - `services/` is only Moleculer broker services (a collection and the actions around it). Runtime libraries that a service calls live in `modules/`. `scripts/` is for jobs you run and leave. **Mixins** expect `this` (logger, settings, adapter) and expose methods or actions. Detail: [Code layout](https://github.com/StretchShop/StretchShop/wiki/Code-layout).
 - HTTP routes are declared in `resources/routes/apiV1.js` (`mappingPolicy: "restrict"`).
 - Do not put secrets in git. `.env` is ignored; `.env.example` and `docker/*/docker-compose.env` must stay free of real credentials.
@@ -79,7 +81,7 @@ Do not commit `coverage/` output.
 1. Open an [issue](https://github.com/StretchShop/StretchShop/issues) for larger changes when you can, so the approach can be discussed first.
 2. Branch from the default branch. Keep the diff focused.
 3. Add or update unit tests for the behavior you change.
-4. Run `npm run lint` and `npm test` locally.
+4. Run `npm run lint`, `npm run typecheck`, and `npm test` locally.
 5. Describe **why** the change exists. Link related issues and wiki pages if docs should move with the code.
 6. Do not include exploit PoCs, credentials, or customer data.
 

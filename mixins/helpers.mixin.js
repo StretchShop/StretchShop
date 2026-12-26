@@ -1,4 +1,17 @@
+// @ts-check
 "use strict";
+
+/**
+ * @typedef {import("moleculer").Service & {
+ *   stringReplaceParams: (str: string, params: Record<string, any>) => string,
+ *   roundNumber: (num: number, scaleParam?: number) => number,
+ *   sortObject: (o: Record<string, any>) => Record<string, any>,
+ *   updateObject: (original: Record<string, any>, ...sources: Record<string, any>[]) => Record<string, any>|undefined,
+ *   removeJavascriptTag: (source: any) => any,
+ *   unJsString: (source: any) => any,
+ *   getContentDependencyRemovalParamsFromSubscription: (subscription: any) => any
+ * }} HelpersThis
+ */
 
 module.exports = {
 	methods: {
@@ -6,6 +19,9 @@ module.exports = {
 		/**
 		 * Reject unless ctx.meta.user.type is admin.
 		 * Returns a rejected 403 promise, or null when the caller is an admin.
+		 * @this {HelpersThis}
+		 * @param {import("../types/domain").StretchShopContext} ctx
+		 * @returns {Promise<never>|null}
 		 */
 		requireAdmin(ctx) {
 			const { MoleculerClientError } = require("moleculer").Errors;
@@ -19,8 +35,9 @@ module.exports = {
 		 * Resolve an import entity by Mongo id, or by externalId when id is missing.
 		 * Used by products/categories/pages import for platform sync.
 		 *
-		 * @param {Object} entity
-		 * @returns {Promise<Object|null>}
+		 * @this {HelpersThis}
+		 * @param {{ id?: string, externalId?: string }|null|undefined} entity
+		 * @returns {Promise<any>}
 		 */
 		resolveImportEntity(entity) {
 			if (!entity) {
@@ -29,7 +46,7 @@ module.exports = {
 			if (entity.id) {
 				return this.adapter.findById(entity.id)
 					.then((found) => found || null)
-					.catch(() => null);
+					.catch(() => /** @type {null} */ (null));
 			}
 			if (entity.externalId) {
 				return this.adapter.find({
@@ -37,7 +54,7 @@ module.exports = {
 					limit: 1
 				})
 					.then((rows) => (rows && rows[0]) ? rows[0] : null)
-					.catch(() => null);
+					.catch(() => /** @type {null} */ (null));
 			}
 			return Promise.resolve(null);
 		},
@@ -45,8 +62,14 @@ module.exports = {
 		/**
 		 * simple function to split string into
 		 */
+		/**
+		 * @param {string} str
+		 * @param {number|string} [chunkSize]
+		 * @param {string} [separator]
+		 * @returns {string}
+		 */
 		stringChunk(str, chunkSize, separator) {
-			chunkSize = (typeof chunkSize === "undefined") ? 2 : parseInt(chunkSize);
+			chunkSize = (typeof chunkSize === "undefined") ? 2 : parseInt(String(chunkSize), 10);
 			separator = (typeof separator === "undefined") ? "/" : separator;
 			let resultString = "";
 
@@ -73,6 +96,11 @@ module.exports = {
 		/**
 		 * replace parameters marked as ":param" in string with request params object
 		 */
+		/**
+		 * @param {string} str
+		 * @param {Record<string, any>} params
+		 * @returns {string}
+		 */
 		stringReplaceParams(str, params) {
 			let resultString = str;
 			let paramsArray = Object.keys(params);
@@ -89,8 +117,9 @@ module.exports = {
 		/**
 		 * replace parameters in array marked as ":param" in string with request params array
 		 * 
-		 * @param {*} array 
-		 * @param {*} params 
+		 * @this {HelpersThis}
+		 * @param {string[]} array
+		 * @param {Record<string, any>} params
 		 */
 		arrayReplaceParams(array, params) {
 			let resultArray = array;
@@ -111,6 +140,11 @@ module.exports = {
 		 * https://stackoverflow.com/questions/11832914/round-to-at-most-2-decimal-places-only-if-necessary
 		 * and
 		 * https://plnkr.co/edit/uau8BlS1cqbvWPCHJeOy?p=preview
+		 */
+		/**
+		 * @param {number} num
+		 * @param {number} [scaleParam]
+		 * @returns {number}
 		 */
 		roundNumber(num, scaleParam) {
 			let scale = (typeof scaleParam == "undefined") ? scaleParam : 2;
@@ -140,7 +174,8 @@ module.exports = {
 		/**
 		 * price to numeral format acceptable by payment gate
 		 * 
-		 * @param {*} number 
+		 * @this {HelpersThis}
+		 * @param {number} number
 		 */
 		formatPrice(number) {
 			return parseFloat(this.roundNumber(number).toFixed(2));
@@ -150,8 +185,8 @@ module.exports = {
 		/**
 		 * Loop array of objects with parameter "code" and retur
 		 * 
-		 * @param {*} arrayOfValues 
-		 * @param {*} codeToPick 
+		 * @param {Array<{ code?: string }>} arrayOfValues
+		 * @param {string} codeToPick
 		 */
 		getValueByCode(arrayOfValues, codeToPick) {
 			let result = arrayOfValues[0];
@@ -170,9 +205,12 @@ module.exports = {
 		/**
 		 * Sort object's params in alphabetical order
 		 * 
-		 * @param {*} o 
+		 * @this {HelpersThis}
+		 * @param {Record<string, any>} o
+		 * @returns {Record<string, any>}
 		 */
 		sortObject(o) {
+			/** @type {Record<string, any>} */
 			let sorted = {},
 				key, a = [];
 
@@ -205,6 +243,11 @@ module.exports = {
 		/**
 		 * Get address of user by type (invoice, delivery)
 		 */
+		/**
+		 * @param {{ addresses?: Array<{ type?: string }> }|null|undefined} user
+		 * @param {string} [type]
+		 * @returns {any}
+		 */
 		getUserAddress(user, type) {
 			let addType = (typeof type == "undefined") ? null : type;
 			let allowedTypes = ["invoice", "delivery"];
@@ -233,10 +276,11 @@ module.exports = {
 		/**
 		 * Count prices with & without tax from global or product tax
 		 * @returns object with zero values if nothing to count
-		 * @param {*} product 
-		 * @param {*} settings 
+		 * @param {Record<string, any>} product
+		 * @param {Record<string, any>} taxSettings
 		 */
 		getProductTaxData(product, taxSettings) {
+			/** @type {{ taxDecimal: number, tax: number, taxType: string, priceWithoutTax: number|null, priceWithTax: number|null }} */
 			let result = {
 				taxDecimal: 0, // eg. 0.2 (= 20%)
 				tax: 0, // eg. 30 (0.2 * 150),
@@ -272,9 +316,10 @@ module.exports = {
 
 		/**
 		 * Get request url and query
-		 * @param {*} ctx 
+		 * @param {any} ctx
 		 */
 		getRequestData(ctx) {
+			/** @type {{ url: any, query: any, headers?: any }} */
 			let result = {
 				url: null,
 				query: null
@@ -311,9 +356,8 @@ module.exports = {
 		/**
 		 * Remove diacritics in string
 		 * 
-		 * @param {String} inputString 
-		 * 
-		 * @returns {String}
+		 * @param {string} inputString
+		 * @returns {string}
 		 */
 		removeDiacritics(inputString) {
 			return inputString.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -326,10 +370,10 @@ module.exports = {
 		 * https://stackoverflow.com/questions/12534238/updating-javascript-object-attributes-from-another-object/12534361#12534361
 		 * NOTE: ignores properties as objects that are not created in original eg. data.something
 		 * 
-		 * @param {Object} original 
-		 * @param {Object} updater - any other object to use for update
-		 * 
-		 * @returns {Object}
+		 * @this {HelpersThis}
+		 * @param {Record<string, any>} original
+		 * @param {...Record<string, any>} sources
+		 * @returns {Record<string, any>|undefined}
 		 */
 		updateObject(original/*, …*/) {
 			const { DANGEROUS_KEYS } = require("./mongo.security");
@@ -365,8 +409,8 @@ module.exports = {
 
 		/**
 		 * 
-		 * @param {String} source 
-		 * @returns String
+		 * @param {string|null|undefined} source
+		 * @returns {string|null|undefined}
 		 */
 		removeJavascriptTag(source) {
 			if (source == null) {
@@ -389,6 +433,11 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {HelpersThis}
+		 * @param {any} source
+		 * @returns {any}
+		 */
 		unJsString(source) {
 			if (source) {
 				if (source.constructor === Object) {
@@ -418,8 +467,8 @@ module.exports = {
 		/**
 		 * Add number of months to date
 		 * 
-		 * @param {Date} date 
-		 * @param {Number} months 
+		 * @param {Date} date
+		 * @param {number} months
 		 * @returns {Date}
 		 */
 		addMonths(date, months) { //
@@ -434,8 +483,8 @@ module.exports = {
 		/**
 		 * Add number of days to date
 		 * 
-		 * @param {Date} date 
-		 * @param {Number} days 
+		 * @param {Date} date
+		 * @param {number} days
 		 * @returns {Date}
 		 */
 		addDays(date, days) {
@@ -445,6 +494,10 @@ module.exports = {
 		},
 
 
+		/**
+		 * @param {any} existingList
+		 * @param {any} newCodes
+		 */
 		mergeContentDependencyCodes(existingList, newCodes) {
 			const existing = Array.isArray(existingList) ? existingList : [];
 			const additions = Array.isArray(newCodes) ? newCodes : [];
@@ -452,6 +505,9 @@ module.exports = {
 		},
 
 
+		/**
+		 * @param {any} subscription
+		 */
 		getContentDependencyRemovalParamsFromSubscription(subscription) {
 			const product = subscription?.data?.product;
 			const userId = subscription?.userId;
@@ -465,6 +521,11 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {HelpersThis}
+		 * @param {import("moleculer").Context} ctx
+		 * @param {any} subscription
+		 */
 		removeSubscriptionContentDependencies(ctx, subscription) {
 			const params = this.getContentDependencyRemovalParamsFromSubscription(subscription);
 			if (!params) {
@@ -474,6 +535,11 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {HelpersThis}
+		 * @param {import("moleculer").Context} ctx
+		 * @param {any} subscription
+		 */
 		restoreSubscriptionContentDependencies(ctx, subscription) {
 			const params = this.getContentDependencyRemovalParamsFromSubscription(subscription);
 			if (!params) {

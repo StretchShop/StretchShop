@@ -1,16 +1,19 @@
+// @ts-check
 "use strict";
+
 
 /**
  * StretchShop native JSON provider — round-trip { products, categories, pages }.
  */
 
+/** @param {Buffer|string} buffer */
 function parse(buffer) {
 	const text = Buffer.isBuffer(buffer) ? buffer.toString("utf8") : String(buffer || "");
 	let data;
 	try {
 		data = JSON.parse(text);
 	} catch (err) {
-		throw new Error("Invalid StretchShop JSON: " + err.message, { cause: err });
+		throw new Error("Invalid StretchShop JSON: " + (/** @type {Error} */ (err)).message, { cause: err });
 	}
 	if (!data || typeof data !== "object" || Array.isArray(data)) {
 		throw new Error("StretchShop export must be a JSON object");
@@ -22,8 +25,13 @@ function parse(buffer) {
 	};
 }
 
+/**
+ * @param {{ products?: any[], categories?: any[], pages?: any[] }} [data]
+ * @param {Record<string, any>} [opts]
+ */
 function serialize({ products = [], categories = [], pages = [] } = {}, opts = {}) {
 	const entities = opts.entities || ["products", "categories", "pages"];
+	/** @type {Record<string, any>} */
 	const payload = {};
 	if (entities.includes("products")) {
 		payload.products = products;
@@ -58,13 +66,13 @@ module.exports = {
 		serialize
 	},
 	mapToStretch: {
-		product: (p) => p,
-		category: (c) => c,
-		page: (p) => p
+		product: (/** @type {any} */ p) => p,
+		category: (/** @type {any} */ c) => c,
+		page: (/** @type {any} */ p) => p
 	},
 	mapFromStretch: {
-		product: (p) => p,
-		category: (c) => c,
-		page: (p) => p
+		product: (/** @type {any} */ p) => p,
+		category: (/** @type {any} */ c) => c,
+		page: (/** @type {any} */ p) => p
 	}
 };

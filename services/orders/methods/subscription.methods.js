@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 module.exports = {
@@ -7,10 +8,11 @@ module.exports = {
 		 * Updates order amount according to response from subscription
 		 * agreement
 		 * 
-		 * @param {Object} order 
-		 * @param {Object} response 
+		 * @param {Record<string, any>} order 
+		 * @param {Record<string, any>} response 
 		 * 
-		 * @returns {Object} order updated
+		 * @returns {any} order updated
+		 * @this {import("moleculer").Service}
 		 */
 		updatePaidOrderSubscriptionData(order, response) { // RESPONSE
 			order.dates.datePaid = new Date();
@@ -54,8 +56,10 @@ module.exports = {
 		/**
 		 * Get inactive subscriptions related to specific order & user
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} order 
+		 * @param {Record<string, any>} ctx 
+		 * @param {Record<string, any>} order 
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		getOrderSubscriptionsToProcess(ctx, order) {
 			// const today = new Date();
@@ -71,7 +75,7 @@ module.exports = {
 			return ctx.call("subscriptions.find", {
 				"query": query
 			})
-				.then(found => {
+				.then((/** @type {any} */ found) => {
 					this.logger.info("orders.getOrderSubscriptionsToProcess - subscriptions.find FOUND:", found);
 
 					// check if found any inactive subscriptions
@@ -82,7 +86,7 @@ module.exports = {
 					}
 					return null;
 				})
-				.catch(error => {
+				.catch((/** @type {any} */ error) => {
 					this.logger.error("orders.getOrderSubscriptionsToProcess - error:", error);
 				});
 		},
@@ -92,10 +96,11 @@ module.exports = {
 		/**
 		 * SUBSCRIPTION FLOW - 3.3 (API->BE)
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} subscription - related subscription object 
+		 * @param {Record<string, any>} ctx 
+		 * @param {Record<string, any>} subscription - related subscription object 
 		 * 
-		 * @returns {Object} updated subscription
+		 * @returns {any} updated subscription
+		 * @this {import("moleculer").Service}
 		 */
 		subscriptionCancelled(ctx, subscription) {
 			subscription.status = "canceled";
@@ -118,8 +123,9 @@ module.exports = {
 			return ctx.call("subscriptions.save", {
 				entity: subscription
 			})
-				.then(updated => {
+				.then((/** @type {any} */ updated) => {
 					this.logger.info("subscriptions to webhook cancel - subscriptions.save:", updated);
+					/** @type {any} */
 					let result = { 
 						success: false, 
 						url: null, 
@@ -131,14 +137,14 @@ module.exports = {
 					delete result.data.subscription.history;
 					return result;
 				})
-				.catch(error => {
+				.catch((/** @type {any} */ error) => {
 					this.logger.error("subscriptions to webhook cancel - subscriptions.save error: ", error);
-					return null;
+					return /** @type {any} */ (null);
 				})
-				.then(subResult => {
+				.then((/** @type {any} */ subResult) => {
 					if (subResult) {
 						return this.removeSubscriptionContentDependencies(ctx, subResult.data.subscription)
-							.then(updatedUser => {
+							.then((/** @type {any} */ updatedUser) => {
 								this.logger.info("subscriptions to webhook cancel - users.removeContentDependencies updatedUser:", updatedUser);
 								return subResult;
 							});
@@ -152,11 +158,14 @@ module.exports = {
 		 * Webhook logic - step #2.2
 		 * Perform actions after subscription payment received
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} subscription 
+		 * @param {Record<string, any>} ctx 
+		 * @param {Record<string, any>} subscription 
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		subscriptionPaymentReceived(ctx, subscription) {
 			let self = this;
+			/** @type {any} */
 			let agreement = null;
 			let type = "webhook";
 			if (ctx.params.data && ctx.params.data.type) {
@@ -164,6 +173,7 @@ module.exports = {
 			}
 			
 			// get related original order
+			/** @type {any} */
 			let queryOrders = {
 				"query": {
 					"_id": self.fixStringToId(subscription.orderOriginId),
@@ -174,7 +184,7 @@ module.exports = {
 				queryOrders.query["user.id"] = ctx.meta.user._id.toString();
 			}
 			return ctx.call("orders.find", queryOrders)
-				.then(orders => {
+				.then((/** @type {any} */ orders) => {
 					if ( orders && orders.length>0 && orders[0] ) {
 						let order = orders[0];
 
@@ -195,7 +205,7 @@ module.exports = {
 						let paymentCount = 0;
 						self.logger.info("orders.subscriptionPaymentReceived() - subscription.history", subscription.history );
 						if (subscription.history && subscription.history.length>0) {
-							subscription.history.forEach(h => {
+							subscription.history.forEach((/** @type {any} */ h) => {
 								self.logger.info("orders.subscriptionPaymentReceived() - h.action", h.action );
 								if (h && h.action=="payment") {
 									paymentCount++;
@@ -205,6 +215,7 @@ module.exports = {
 						}
 
 						// add message into history
+						/** @type {any} */
 						let historyRecord = {
 							action: "payment",
 							type: type,
@@ -241,7 +252,7 @@ module.exports = {
 						} else {
 							// create order for >1st subscription
 							return ctx.call("subscriptions.createPaidSubscriptionOrder", {subscription: subscription} )
-								.then(result => {
+								.then((/** @type {any} */ result) => {
 									self.logger.info("orders.subscriptionPaymentReceived() - new order" );
 									return this.afterSubscriptionPaidOrderActions(
 										ctx, 
@@ -249,7 +260,7 @@ module.exports = {
 										result.subscription
 									);
 								})
-								.catch(error => {
+								.catch((/** @type {any} */ error) => {
 									self.logger.error("subscriptions.createPaidSubscriptionOrder - execute error: ", JSON.stringify(error));
 								});
 						}
@@ -263,10 +274,11 @@ module.exports = {
 		/**
 		 * Perform order action after related subscription was paid
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} order 
-		 * @param {Object} subscription 
-		 * @param {Object} agreement 
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {import("../../../types/domain").StretchShopOrder} order
+		 * @param {any} subscription
+		 * @returns {any}
 		 */
 		afterSubscriptionPaidOrderActions(ctx, order, subscription) {
 			let self = this;
@@ -276,7 +288,7 @@ module.exports = {
 			}
 
 			return self.generateInvoice(order, ctx)
-				.then(invoice => {
+				.then((/** @type {any} */ invoice) => {
 					// set invoices into order
 					order.invoice["html"] = invoice.html;
 					order.invoice["path"] = invoice.path;
@@ -301,7 +313,7 @@ module.exports = {
 					}
 					// updating order after all set
 					return self.adapter.updateById(order._id, self.prepareForUpdate(order))
-						.then(orderUpdated => {
+						.then((/** @type {any} */ orderUpdated) => {
 							self.entityChanged("updated", orderUpdated, ctx);
 							self.logger.info("orders.afterSubscriptionPaidOrderActions() - invoice generated, order updated", { success: true, response: "paid", redirect: urlPathPrefix+order.lang.code+"/user/orders/"+order._id.toString() } );
 							const afterPaid = (
@@ -318,7 +330,7 @@ module.exports = {
 								: Promise.resolve(null);
 							return afterPaid
 								.then(() => self.updateSubscriptionAfterPaid(ctx, subscription))
-								.then(updatedSubscr => {
+								.then((/** @type {any} */ updatedSubscr) => {
 									self.logger.info(" - updatedSubscr", updatedSubscr );
 									// send email to customer and admin
 									self.sendEmailPaymentReceivedSubscription(ctx, updatedSubscr);
@@ -333,10 +345,11 @@ module.exports = {
 		/**
 		 * Update subscription making it active and adding history
 		 * 
-		 * @param {*} ctx 
-		 * @param {*} subscription 
+		 * @param {any} ctx 
+		 * @param {any} subscription 
 		 * 
-		 * @returns {Object} updated subscription
+		 * @returns {any} updated subscription
+		 * @this {import("moleculer").Service}
 		 */
 		updateSubscriptionAfterPaid(ctx, subscription) {
 			// always use dateOrderNext if available
@@ -357,13 +370,14 @@ module.exports = {
 				cycles: subscription.cycles,
 				withDateEnd: withDateEnd
 			})
-				.then(resultDates => {
+				.then((/** @type {any} */ resultDates) => {
 					this.logger.info("subscription.methods updateSubscriptionAfterPaid resultDates & payment codename && cycles", resultDates, subscription.data.order.data.paymentData.codename, subscription.cycles);
 					// if stripe subscription
 					if ( 
 						subscription.data.order.data.paymentData.codename === "online_stripe" && 
 						this.countSubscriptionPaidCycles(subscription.history).counter >= subscription.cycles
 					) {
+						/** @type {any} */
 						let historyRecord = {
 							action: "stopped",
 							type: "system",
@@ -378,6 +392,7 @@ module.exports = {
 						subscription.status = "stopped";
 						subscription.dates.dateEnd = new Date();
 					} else {
+						/** @type {any} */
 						let historyRecord = {
 							action: "calculateDateOrderNext",
 							type: "user",
@@ -404,30 +419,32 @@ module.exports = {
 						return ctx.call("subscriptions.save", {
 							entity: subscription
 						})
-							.then(updated => {
+							.then((/** @type {any} */ updated) => {
 								this.logger.info("subscription.methods - updateSubscriptionAfterPaid updated:", updated);
 								return updated;
 							})
-							.catch(error => {
+							.catch((/** @type {any} */ error) => {
 								this.logger.error("subscription.methods - updateSubscriptionAfterPaid update error: ", error);
-								return null;
+								return /** @type {any} */ (null);
 							});
 					} else {
 						this.logger.error("subscription.methods - updateSubscriptionAfterPaid resultDates wrong: ", resultDates);
 						return null;
 					}
 				})
-				.catch(error => {
+				.catch((/** @type {any} */ error) => {
 					this.logger.error("subscription.methods - updateSubscriptionAfterPaid calculateDates error: ", error);
-					return null;
+					return /** @type {any} */ (null);
 				});
 		},
 
 
 		/**
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} subscription 
+		 * @param {Record<string, any>} ctx 
+		 * @param {Record<string, any>} subscription 
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		sendEmailPaymentReceivedSubscription(ctx, subscription) {
 			// configuring email message
@@ -450,10 +467,10 @@ module.exports = {
 			this.logger.info("subscription.methods sendEmailPaymentReceivedSubscription() - preparing to send");
 			// sending email
 			ctx.call("users.sendEmail", emailSetup)
-				.then(json => {
+				.then((/** @type {any} */ json) => {
 					this.logger.info("subscription.methods sendEmailPaymentReceivedSubscription() - email sent:", json);
 				})
-				.catch(error => {
+				.catch((/** @type {any} */ error) => {
 					this.logger.error("subscription.methods sendEmailPaymentReceivedSubscription() - error:", error);
 				});
 		}, 
@@ -461,14 +478,15 @@ module.exports = {
 
 		/**
 		 * 
-		 * @param {Array} history - array of history records
-		 * @returns 
+		 * @param {any[]} history - array of history records
+		 * @returns {any}
+		 * @this {import("moleculer").Service}
 		 */
 		countSubscriptionPaidCycles(history) {
 			let paymentsCounter = 0;
 			let paymentsTotal = 0;
 			if (history && history.length > 0) {
-				history.forEach(h => {
+				history.forEach((/** @type {any} */ h) => {
 					if (h.action && h.action === "payment" && h.data.message) {
 						let paymentData = JSON.parse(h.data.message);
 						paymentsCounter++;

@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 require("dotenv").config();
@@ -23,7 +24,13 @@ const calcExcludedTypes = ["subscription"];
 
 module.exports = {
 	methods: {
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		createEmptyOrder(ctx) {
+			/** @type {any} */
 			let order = {
 				"externalId": null,
 				"externalCode": null,
@@ -80,10 +87,11 @@ module.exports = {
 		/**
 		 * Entrance action to get progress of active user order
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} cart 
-		 * @param {Object} order 
-		 * @returns 
+		 * @param {Record<string, any>} ctx 
+		 * @param {Record<string, any>} cart 
+		 * @param {Record<string, any>} order 
+		 * @returns {any}
+		 * @this {import("moleculer").Service}
 		 */
 		getOrderProgressAction(ctx, cart, order) {
 			let updateResult = { ...this.settings.emptyUpdateResult };
@@ -98,8 +106,8 @@ module.exports = {
 				this.getOrderWork(ctx).orderTemp = order;
 				this.logger.info("order.progress - ctx.params.orderParams: ", ctx.params.orderParams);
 				return this.manageUser(ctx)
-					.then(ctx => this.refreshOrderItemsFromCatalog(ctx, order)
-						.then(refreshedOrder => {
+					.then((/** @type {any} */ ctx) => this.refreshOrderItemsFromCatalog(ctx, order)
+						.then((/** @type {any} */ refreshedOrder) => {
 							order = refreshedOrder;
 							this.getOrderWork(ctx).orderTemp = order;
 							updateResult = this.processOrder(ctx);
@@ -111,6 +119,7 @@ module.exports = {
 								.then(() => {
 									// if no allowed params (eg. only refreshed), return original order
 									if (!hasAllowedOrderParamUpdates(ctx.params.orderParams)) {
+										/** @type {any} */
 										let orderProcessedResult = {};
 										orderProcessedResult.order = order;
 										orderProcessedResult.result = updateResult;
@@ -128,9 +137,10 @@ module.exports = {
 									return ctx.call("cart.updateMyCart", { cartNew: { order: this.idToString(order._id) } })
 										.then(() => { //(cart2)
 											return this.adapter.updateById(this.idToString(order._id), this.prepareForUpdate(order))
-												.then(orderUpdated => {
+												.then((/** @type {any} */ orderUpdated) => {
 													this.entityChanged("updated", orderUpdated, ctx);
 													// if order was processed with errors, add them to result for frontend
+													/** @type {any} */
 													let orderProcessedResult = {};
 													orderProcessedResult.order = orderUpdated;
 													orderProcessedResult.result = updateResult;
@@ -146,9 +156,9 @@ module.exports = {
 								});
 							// order updated
 						}))
-					.catch(ctxWithUserError => {
+					.catch((/** @type {any} */ ctxWithUserError) => {
 						this.logger.error("user error: ", ctxWithUserError);
-						return null;
+						return /** @type {any} */ (null);
 					});
 
 			} else {
@@ -163,12 +173,12 @@ module.exports = {
 				) {
 					// create user if not found and return him in ctx
 					return this.manageUser(ctx)
-						.then(ctxWithUser => {  // promise #2
+						.then((/** @type {any} */ ctxWithUser) => {  // promise #2
 							return this.createOrderAction(cart, ctxWithUser, this.adapter);
 						})
-						.catch(ctxWithUserError => {
+						.catch((/** @type {any} */ ctxWithUserError) => {
 							this.logger.error("user error: ", ctxWithUserError);
-							return null;
+							return /** @type {any} */ (null);
 						});
 				} else { // default option, creates new order if none found
 					return this.createOrderAction(cart, ctx, this.adapter);
@@ -178,6 +188,13 @@ module.exports = {
 
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopCart} cart
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} adapter
+		 * @returns {any}
+		 */
 		createOrderAction(cart, ctx, adapter) {
 			let updateResult = { ...this.settings.emptyUpdateResult };
 			let order = this.createEmptyOrder(ctx);
@@ -190,7 +207,7 @@ module.exports = {
 				order.items = cart.items;
 			}
 			return this.refreshOrderItemsFromCatalog(ctx, order)
-				.then(refreshedOrder => {
+				.then((/** @type {any} */ refreshedOrder) => {
 					order = refreshedOrder;
 					// run processOrder(orderParams) to update order data
 					this.getOrderWork(ctx).orderTemp = order;
@@ -208,14 +225,15 @@ module.exports = {
 					cart.order = this.idToString(order._id);
 					// save new order, then attach a bank-transfer QR once the id exists
 					return adapter.insert(order)
-						.then(orderNew => {
+						.then((/** @type {any} */ orderNew) => {
 							return this.generateBankTransferQr(orderNew)
-								.then((orderWithQr) => {
+								.then((/** @type {any} */ orderWithQr) => {
 									this.entityChanged("updated", orderWithQr, ctx);
 									cart.order = this.idToString(orderWithQr._id); // order id is not saved to cart
 									this.logger.info("orders.createOrderAction() - order after save: ", orderWithQr);
 									return ctx.call("cart.updateMyCart", { "cartNew": cart })
 										.then(() => { //(cart2)
+											/** @type {any} */
 											let orderProcessedResult = {};
 											orderProcessedResult.order = orderWithQr;
 											orderProcessedResult.result = updateResult;
@@ -238,6 +256,9 @@ module.exports = {
 		 * 2: missing order data
 		 * 3: order ready but not confirmed
 		 * 4: order confirmed, ready to save with "saved" status
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		processOrder(ctx) {
 			if (this.getOrderWork(ctx).orderTemp) {
@@ -285,6 +306,10 @@ module.exports = {
 		 * Updates order parameters using parameters from request
 		 * according to template created with createEmptyOrder().
 		 * Only allowlisted checkout fields are merged.
+		 * @this {import("moleculer").Service}
+		 * @param {any} orderParams
+		 * @param {any} updateParams
+		 * @returns {any}
 		 */
 		updateBySentParams(orderParams, updateParams) {
 			return mergeAllowedOrderParams(orderParams, updateParams);
@@ -295,9 +320,10 @@ module.exports = {
 		 * Replace cart item price/tax/subscription metadata with fresh catalog data.
 		 * Keeps cart quantity and filled product requirements.
 		 *
-		 * @param {Object} ctx
-		 * @param {Object} order
+		 * @param {Record<string, any>} ctx
+		 * @param {Record<string, any>} order
 		 * @returns {Promise<Object>}
+		 * @this {import("moleculer").Service}
 		 */
 		refreshOrderItemsFromCatalog(ctx, order) {
 			if (!order?.items || !Array.isArray(order.items) || order.items.length < 1) {
@@ -307,7 +333,7 @@ module.exports = {
 			const self = this;
 			const cartItems = order.items;
 
-			return Promise.all(cartItems.map((cartItem) => {
+			return Promise.all(cartItems.map((/** @type {any} */ cartItem) => {
 				const itemId = cartItem?._id != null ? String(cartItem._id) : null;
 				if (!itemId) {
 					self.logger.error("orders.refreshOrderItemsFromCatalog() - item missing _id");
@@ -317,7 +343,7 @@ module.exports = {
 				return ctx.call("products.findWithId", {
 					query: { _id: itemId }
 				})
-					.then((found) => {
+					.then((/** @type {any} */ found) => {
 						if (!found || !found.length) {
 							self.logger.error("orders.refreshOrderItemsFromCatalog() - product not found:", itemId);
 							return null;
@@ -331,9 +357,9 @@ module.exports = {
 						// Preserve customer-filled requirement values from the cart snapshot.
 						if (cartItem.data?.requirements?.inputs && product.data?.requirements?.inputs) {
 							const cartInputs = cartItem.data.requirements.inputs;
-							product.data.requirements.inputs.forEach((input, key) => {
+							product.data.requirements.inputs.forEach((/** @type {any} */ input, /** @type {any} */ key) => {
 								const match = cartInputs.find(
-									(cartInput) => cartInput?.codename && input?.codename
+									(/** @type {any} */ cartInput) => cartInput?.codename && input?.codename
 										&& cartInput.codename === input.codename
 								);
 								if (match && typeof match.value !== "undefined") {
@@ -344,12 +370,12 @@ module.exports = {
 
 						return product;
 					})
-					.catch((err) => {
+					.catch((/** @type {any} */ err) => {
 						self.logger.error("orders.refreshOrderItemsFromCatalog() - lookup error:", itemId, err);
-						return null;
+						return /** @type {any} */ (null);
 					});
 			}))
-				.then((refreshedItems) => {
+				.then((/** @type {any} */ refreshedItems) => {
 					const validItems = refreshedItems.filter(Boolean);
 					if (validItems.length !== cartItems.length) {
 						self.logger.error(
@@ -365,6 +391,9 @@ module.exports = {
 
 		/**
 		 * Check if there are cart items set
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		checkCartItems(ctx) {
 			this.getOrderWork(ctx).orderErrors.itemErrors = [];

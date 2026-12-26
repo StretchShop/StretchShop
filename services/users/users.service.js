@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -59,15 +60,19 @@ module.exports = {
 		cronJobs: [{
 			name: "UsersCleaner",
 			cronTime: "20 1 * * *",
-			onTick: function () {
+			/**
+			 * @this {import("moleculer").Service}
+			 * @returns {any}
+		 */
+			onTick: function() {
 
 				this.logger.info("users.crons - Starting to Remove Users that want to Delete their Profile");
 
 				this.actions.cleanUsers()
-					.then((data) => {
+					.then((/** @type {any} */ data) => {
 						this.logger.info("users.crons - Users Cleaned up", data);
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						console.error("crons.clearUsers error: ", err);
 						return this.Promise.reject(new MoleculerClientError("Cron clean users failed", 422, "", []));
 					});
@@ -174,10 +179,12 @@ module.exports = {
 	},
 
 	events: {
+		/** @this {import("moleculer").Service} */
 		"cache.clean.users"() {
 			if (this.broker.cacher)
 				this.broker.cacher.clean(`${this.name}.*`);
 		},
+		/** @this {import("moleculer").Service} */
 		"cache.clean.follows"() {
 			if (this.broker.cacher)
 				this.broker.cacher.clean(`${this.name}.*`);

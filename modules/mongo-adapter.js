@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const os = require("os");
 const { ServiceSchemaError } = require("moleculer").Errors;
@@ -14,13 +16,18 @@ const HEX_ID = /^[a-fA-F0-9]{24}$/;
 class MongoDbAdapter {
 
 	/**
-	 * @param {String} uri
-	 * @param {Object?} opts MongoClient options
-	 * @param {String?} dbName
+	 * @param {string} uri
+	 * @param {Record<string, any>} [opts] MongoClient options
+	 * @param {string} [dbName]
 	 */
 	constructor(uri, opts, dbName) {
 		this.uri = uri;
 		this.opts = Object.assign({}, opts);
+		this.broker = null;
+		this.service = null;
+		this.client = null;
+		this.db = null;
+		this.collection = null;
 		// Driver 7.6+ loads `os` via dynamic import, which Jest's CJS VM rejects.
 		if (!this.opts.runtimeAdapters) {
 			this.opts.runtimeAdapters = { os };
@@ -29,15 +36,15 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {ServiceBroker} broker
-	 * @param {Service} service
+	 * @param {import("moleculer").ServiceBroker} broker
+	 * @param {import("moleculer").Service} service
 	 */
 	init(broker, service) {
 		this.broker = broker;
 		this.service = service;
 
 		if (!this.service.schema.collection) {
-			throw new ServiceSchemaError("Missing `collection` definition in schema of service!");
+			throw new ServiceSchemaError("Missing `collection` definition in schema of service!", this.service);
 		}
 	}
 
@@ -54,7 +61,7 @@ class MongoDbAdapter {
 
 		if (typeof this.client.on === "function") {
 			this.client.on("close", () => this.service.logger.warn("MongoDB adapter has disconnected."));
-			this.client.on("error", err => this.service.logger.error("MongoDB error.", err));
+			this.client.on("error", (/** @type {Error} */ err) => this.service.logger.error("MongoDB error.", err));
 		}
 	}
 
@@ -71,8 +78,8 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {Object} filters
-	 * @returns {Promise<Array>}
+	 * @param {Record<string, any>} filters
+	 * @returns {Promise<any[]>}
 	 */
 	find(filters) {
 		return this.createCursor(filters, false).toArray();
@@ -81,11 +88,11 @@ class MongoDbAdapter {
 	/**
 	 * Find an entity by raw Mongo query.
 	 *
-	 * @param {Object} query
+	 * @param {Record<string, any>} query
 	 * @returns {Promise<Object|null>}
 	 */
 	findOne(query) {
-		return this.collection.findOne(query);
+		return this.collection.findOne(/** @type {any} */ (query));
 	}
 
 	/**
@@ -93,23 +100,23 @@ class MongoDbAdapter {
 	 * @returns {Promise<Object|null>}
 	 */
 	findById(_id) {
-		return this.collection.findOne({ _id: this.stringToObjectID(_id) });
+		return this.collection.findOne(/** @type {any} */ ({ _id: this.stringToObjectID(_id) }));
 	}
 
 	/**
-	 * @param {Array} idList
-	 * @returns {Promise<Array>}
+	 * @param {any[]} idList
+	 * @returns {Promise<any[]>}
 	 */
 	findByIds(idList) {
-		return this.collection.find({
+		return this.collection.find(/** @type {any} */ ({
 			_id: {
 				$in: idList.map(id => this.stringToObjectID(id))
 			}
-		}).toArray();
+		})).toArray();
 	}
 
 	/**
-	 * @param {Object} [filters={}]
+	 * @param {Record<string, any>} [filters={}]
 	 * @returns {Promise<Number>}
 	 */
 	count(filters = {}) {
@@ -117,7 +124,7 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {Object} entity
+	 * @param {Record<string, any>} entity
 	 * @returns {Promise<Object|undefined>}
 	 */
 	async insert(entity) {
@@ -131,8 +138,8 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {Array} entities
-	 * @returns {Promise<Array>}
+	 * @param {any[]} entities
+	 * @returns {Promise<any[]>}
 	 */
 	async insertMany(entities) {
 		const res = await this.collection.insertMany(entities);
@@ -147,8 +154,8 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {Object} query
-	 * @param {Object} update
+	 * @param {Record<string, any>} query
+	 * @param {Record<string, any>} update
 	 * @returns {Promise<Number>}
 	 */
 	async updateMany(query, update) {
@@ -160,19 +167,19 @@ class MongoDbAdapter {
 	 * Update by ID with a raw Mongo update document (`$set`, `$inc`, `$unset`, …).
 	 *
 	 * @param {String|ObjectId} _id
-	 * @param {Object} update
+	 * @param {Record<string, any>} update
 	 * @returns {Promise<Object|null>}
 	 */
 	updateById(_id, update) {
 		return this.collection.findOneAndUpdate(
-			{ _id: this.stringToObjectID(_id) },
+			{ _id: /** @type {any} */ (this.stringToObjectID(_id)) },
 			update,
 			{ returnDocument: "after" }
 		);
 	}
 
 	/**
-	 * @param {Object} query
+	 * @param {Record<string, any>} query
 	 * @returns {Promise<Number>}
 	 */
 	async removeMany(query) {
@@ -185,7 +192,7 @@ class MongoDbAdapter {
 	 * @returns {Promise<Object|null>}
 	 */
 	removeById(_id) {
-		return this.collection.findOneAndDelete({ _id: this.stringToObjectID(_id) });
+		return this.collection.findOneAndDelete({ _id: /** @type {any} */ (this.stringToObjectID(_id)) });
 	}
 
 	/**
@@ -197,10 +204,11 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {Object} entity
-	 * @returns {Object}
+	 * @param {Record<string, any>} entity
+	 * @returns {Record<string, any>}
 	 */
 	entityToObject(entity) {
+		/** @type {Record<string, any>} */
 		const json = Object.assign({}, entity);
 		if (entity._id) {
 			json._id = this.objectIDToString(entity._id);
@@ -209,9 +217,9 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {Object} params
-	 * @param {Boolean} isCounting
-	 * @returns {Promise|FindCursor}
+	 * @param {Record<string, any>} params
+	 * @param {boolean} isCounting
+	 * @returns {any}
 	 */
 	createCursor(params, isCounting) {
 		const collection = this.collection;
@@ -260,7 +268,7 @@ class MongoDbAdapter {
 
 	/**
 	 * @param {String|Array<String>|Object} paramSort
-	 * @returns {Object}
+	 * @returns {Record<string, any>}
 	 */
 	transformSort(paramSort) {
 		let sort = paramSort;
@@ -269,6 +277,7 @@ class MongoDbAdapter {
 		}
 
 		if (Array.isArray(sort)) {
+			/** @type {Record<string, number>} */
 			const sortObj = {};
 			sort.forEach(s => {
 				if (s.startsWith("-")) {
@@ -299,18 +308,19 @@ class MongoDbAdapter {
 	 * @returns {String|ObjectId}
 	 */
 	objectIDToString(id) {
-		if (id && typeof id.toHexString === "function") {
-			return id.toHexString();
+		if (id && typeof (/** @type {any} */ (id).toHexString) === "function") {
+			return (/** @type {any} */ (id)).toHexString();
 		}
 		return id;
 	}
 
 	/**
-	 * @param {Object} entity
-	 * @param {String} idField
-	 * @returns {Object}
+	 * @param {Record<string, any>} entity
+	 * @param {string} idField
+	 * @returns {Record<string, any>}
 	 */
 	beforeSaveTransformID(entity, idField) {
+		/** @type {Record<string, any>} */
 		const newEntity = Object.assign({}, entity);
 
 		if (idField !== "_id" && entity[idField] !== undefined) {
@@ -322,9 +332,9 @@ class MongoDbAdapter {
 	}
 
 	/**
-	 * @param {Object} entity
-	 * @param {String} idField
-	 * @returns {Object}
+	 * @param {Record<string, any>} entity
+	 * @param {string} idField
+	 * @returns {Record<string, any>}
 	 */
 	afterRetrieveTransformID(entity, idField) {
 		if (idField !== "_id") {

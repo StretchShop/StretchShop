@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -19,6 +20,11 @@ module.exports = {
 	methods: {
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		getCoreDataBase(ctx) {
 			let coreData = ctx.meta.localsDefault;
 			const businessSettings = SettingsMixin.getSiteSettings("business");
@@ -68,6 +74,7 @@ module.exports = {
 				}
 			}
 
+			/** @type {any} */
 			let additional = {
 				version: stretchShopVersion || null
 			};
@@ -98,6 +105,7 @@ module.exports = {
 		 * Bump JWT tokenVersion so previously issued tokens fail resolveToken.
 		 * @param {string} userId
 		 * @returns {Promise<number>} new version
+		 * @this {import("moleculer").Service}
 		 */
 		bumpTokenVersion(userId) {
 			if (!userId) {
@@ -105,20 +113,17 @@ module.exports = {
 			}
 			return this.adapter.updateById(userId, { $inc: { "security.tokenVersion": 1 } })
 				.then(() => this.adapter.findById(userId))
-				.then((found) => found?.security?.tokenVersion ?? 1);
+				.then((/** @type {any} */ found) => found?.security?.tokenVersion ?? 1);
 		},
 
 		/**
 		 * Generate a JWT token from user entity
 		 *
-		 * @param {Object} user
-		 * @param {Object} ctx
-		 * @param {Object} [options]
-		 * @param {boolean} [options.actAs] - impersonation session
-		 * @param {string} [options.adminId] - real admin id when actAs
-		 * @param {number} [options.expiresInHours] - override lifetime (default 8 hours)
-		 * @param {boolean} [options.remember] - 60-day lifetime
-		 * @param {number} [options.tokenVersion]
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopSessionUser} user
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} options
+		 * @returns {any}
 		 */
 		generateJWT(user, ctx, options = {}) {
 			const today = new Date();
@@ -138,6 +143,7 @@ module.exports = {
 
 			const tokenVersion = options.tokenVersion ?? user.security?.tokenVersion ?? ctx.meta?.issuedTokenVersion ?? 0;
 
+			/** @type {any} */
 			const payload = {
 				id: user._id,
 				username: user.username,
@@ -177,9 +183,10 @@ module.exports = {
 		/**
 		 * Impersonate a non-admin user while preserving the admin session for restore.
 		 *
-		 * @param {Object} targetUser - DB user to act as
-		 * @param {Object} ctx
+		 * @param {Record<string, any>} targetUser - DB user to act as
+		 * @param {Record<string, any>} ctx
 		 * @returns {Promise<Object>} transformed target user with superadmined flag
+		 * @this {import("moleculer").Service}
 		 */
 		superloginJWT(targetUser, ctx) {
 			if (!targetUser) {
@@ -204,7 +211,7 @@ module.exports = {
 
 			let decoded;
 			try {
-				decoded = jwt.verify(adminTokenOrig, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+				decoded = /** @type {any} */ (jwt.verify(adminTokenOrig, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 			} catch (e) {
 				return this.Promise.reject(new MoleculerClientError("No valid admin", 422, "", [{ field: "email", message: "not valid" }]));
 			}
@@ -217,7 +224,7 @@ module.exports = {
 			}
 
 			return this.adapter.findById(decoded.id)
-				.then(adminUser => {
+				.then((/** @type {any} */ adminUser) => {
 					if (!adminUser || adminUser.type !== "admin") {
 						return this.Promise.reject(new MoleculerClientError("No valid admin", 422, "", [{ field: "email", message: "not valid" }]));
 					}
@@ -252,7 +259,7 @@ module.exports = {
 					}
 
 					return this.transformDocuments(ctx, {}, targetUser)
-						.then(doc => {
+						.then((/** @type {any} */ doc) => {
 							if (ctx.meta.cart) {
 								ctx.meta.cart.user = doc._id;
 							}
@@ -288,9 +295,9 @@ module.exports = {
 									support_email: ctx.meta.siteSettings?.supportEmail
 								}
 							};
-							ctx.call("users.sendEmail", emailSetup).then(json => {
+							ctx.call("users.sendEmail", emailSetup).then((/** @type {any} */ json) => {
 								this.logger.info("users.superloginJWT() email sent: ", json);
-							}).catch(err => {
+							}).catch((/** @type {any} */ err) => {
 								this.logger.error("users.superloginJWT() email error: ", err);
 							});
 
@@ -305,8 +312,9 @@ module.exports = {
 		 * Prefers admin_token cookie; falls back to actAs JWT adminId claim
 		 * (needed when Set-Cookie overwrite dropped admin_token in non-HTTPS setups).
 		 *
-		 * @param {Object} ctx
+		 * @param {Record<string, any>} ctx
 		 * @returns {Promise<Object>} admin user entity with token
+		 * @this {import("moleculer").Service}
 		 */
 		restoreAdminSession(ctx) {
 			const unauthorized = () => this.Promise.reject(
@@ -318,7 +326,7 @@ module.exports = {
 
 			if (adminToken) {
 				try {
-					const decoded = jwt.verify(adminToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+					const decoded = /** @type {any} */ (jwt.verify(adminToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 					if (decoded?.id && !decoded.actAs) {
 						adminId = String(decoded.id);
 					}
@@ -334,7 +342,7 @@ module.exports = {
 				}
 				let decoded;
 				try {
-					decoded = jwt.verify(currentToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+					decoded = /** @type {any} */ (jwt.verify(currentToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 				} catch (e) {
 					return unauthorized();
 				}
@@ -348,7 +356,7 @@ module.exports = {
 			}
 
 			return this.adapter.findById(adminId)
-				.then(adminUser => {
+				.then((/** @type {any} */ adminUser) => {
 					if (!adminUser || adminUser.type !== "admin") {
 						return this.Promise.reject(new MoleculerClientError("No valid admin", 422, "", [{ field: "login", message: "unauthorized" }]));
 					}
@@ -388,11 +396,11 @@ module.exports = {
 					}
 
 					return this.transformDocuments(ctx, {}, adminUser)
-						.then(doc => {
+						.then((/** @type {any} */ doc) => {
 							doc = this.removePrivateData(doc);
 							return this.transformEntity(doc, true, ctx, { skipActAsPreserve: true });
 						})
-						.then(entity => {
+						.then((/** @type {any} */ entity) => {
 							entity.user.superadmined = false;
 							return entity;
 						});
@@ -403,22 +411,24 @@ module.exports = {
 		/**
 		 * Transform returned user entity. Generate JWT token if neccessary.
 		 *
-		 * @param {Object} user
-		 * @param {Boolean} withToken
-		 * @param {Object} ctx
-		 * @param {Object} [options]
-		 * @param {boolean} [options.skipActAsPreserve] - do not carry over impersonation claims
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopSessionUser} user
+		 * @param {any} withToken
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} options
+		 * @returns {any}
 		 */
 		transformEntity(user, withToken, ctx, options = {}) {
 			if (user) {
 				user.image = user.image || "";
 				if (withToken) {
+					/** @type {any} */
 					const opts = {};
 					if (!options.skipActAsPreserve) {
 						const existingToken = ctx.meta.token || ctx.meta.cookies?.token;
 						if (existingToken) {
 							try {
-								const decoded = jwt.verify(existingToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+								const decoded = /** @type {any} */ (jwt.verify(existingToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 								if (decoded.actAs && decoded.adminId) {
 									opts.actAs = true;
 									opts.adminId = String(decoded.adminId);
@@ -447,7 +457,7 @@ module.exports = {
 						const existingToken = ctx.meta.token || ctx.meta.cookies?.token;
 						if (existingToken) {
 							try {
-								const decoded = jwt.verify(existingToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+								const decoded = /** @type {any} */ (jwt.verify(existingToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 								tokenVersion = decoded.tv ?? 0;
 							} catch {
 								tokenVersion = 0;
@@ -465,10 +475,15 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopSessionUser} user
+		 * @returns {any}
+		 */
 		removePrivateData(user) {
 			if (user.data?.constructor === Object) {
 				const FEvalidData = ["contentDependencies"];
-				Object.keys(user.data).forEach(k => {
+				Object.keys(user.data).forEach((/** @type {any} */ k) => {
 					if (!FEvalidData.includes(k)) {
 						delete user.data[k];
 					}
@@ -481,16 +496,18 @@ module.exports = {
 		/**
 		 * Transform returned user entity as profile.
 		 *
-		 * @param {Context} ctx
-		 * @param {Object} user
-		 * @param {Object?} loggedInUser
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {Record<string, any>} user
+		 * @param {Record<string, any>} loggedInUser
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		transformProfile(ctx, user, loggedInUser) {
 			user.image = user.image || "";
 
 			if (loggedInUser) {
 				return ctx.call("follows.has", { user: loggedInUser._id.toString(), follow: user._id.toString() })
-					.then(res => {
+					.then((/** @type {any} */ res) => {
 						user.following = res;
 						return { profile: user };
 					});
@@ -505,10 +522,11 @@ module.exports = {
 		/**
 		 * Check if user can edit user data
 		 *
-		 * @param {Object} loggedUser
-		 * @param {Object} userUpdate
+		 * @param {Record<string, any>} loggedUser
+		 * @param {Record<string, any>} userUpdate
 		 *
-		 * @return {Boolean}
+		 * @return {boolean}
+		 * @this {import("moleculer").Service}
 		 */
 		userCanUpdate(loggedUser, userUpdate) {
 			this.logger.info("users.userCanUpdate params: ", {
@@ -538,10 +556,11 @@ module.exports = {
 		/**
 		 * Merge two post addresses
 		 *
-		 * @param {Object} addressOrig
-		 * @param {Object} addressNew
+		 * @param {Record<string, any>} addressOrig
+		 * @param {Record<string, any>} addressNew
 		 *
-		 * @return {Object}
+		 * @return {Record<string, any>}
+		 * @this {import("moleculer").Service}
 		 */
 		mergeTwoAddresses(addressOrig, addressNew) {
 			let resultAddress = addressOrig;
@@ -562,11 +581,12 @@ module.exports = {
 		/**
 		 * Extract translation by language from translation object
 		 *
-		 * @param {Object} transData
-		 * @param {String} langCode
-		 * @param {String} blockName
+		 * @param {Record<string, any>} transData
+		 * @param {string} langCode
+		 * @param {string} blockName
 		 *
-		 * @return {Object}
+		 * @return {Record<string, any>}
+		 * @this {import("moleculer").Service}
 		 */
 		extractTranslation(transData, langCode, blockName) {
 			let extractedTranslation = []; // { type: "text", selector: "...", string:   }
@@ -610,11 +630,18 @@ module.exports = {
 					} // END for occurrences
 				}
 			}
+			/** @type {any} */
 			let result = {};
 			result[langCode] = extractedTranslation;
 			return result;
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} lang
+		 * @param {any} langsArray
+		 * @returns {any}
+		 */
 		isValidTranslationLanguage(lang, langsArray) {
 			let isValidTransLang = false;
 			for (const element of langsArray) {
@@ -627,6 +654,12 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} emailData
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		sendVerificationEmail(emailData, ctx) {
 			let re = /\./g;
 			// get url from hashed string without first 7 chars ("$2b$10$")
@@ -659,15 +692,20 @@ module.exports = {
 
 			// sending email
 			ctx.call("users.sendEmail", emailSetup)
-				.then(json => {
+				.then((/** @type {any} */ json) => {
 					this.logger.info("users.sendVerificationEmail email sent", json);
 				})
-				.catch(error => {
+				.catch((/** @type {any} */ error) => {
 					this.logger.error("users.sendVerificationEmail email failed:", error);
 				});
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} object
+		 * @returns {any}
+		 */
 		prepareForUpdate(object) { // TODO - unify into mixin
 			let objectToSave = structuredClone(object);
 			if (objectToSave._id !== undefined && objectToSave._id) {
@@ -680,6 +718,9 @@ module.exports = {
 		 * Registration must never accept client-supplied identity or privilege fields.
 		 * A supplied `_id` is stored as a string; later findById() converts it to ObjectId
 		 * and can resolve an existing (e.g. admin) account for the new login session.
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopSessionUser} user
+		 * @returns {any}
 		 */
 		sanitizeRegistrationUser(user) {
 			const entity = (user && typeof user === "object") ? { ...user } : {};
@@ -694,6 +735,13 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} string1
+		 * @param {any} string2
+		 * @param {any} hashedParam
+		 * @returns {any}
+		 */
 		buildHashSourceFromEntity(string1, string2, hashedParam) {
 			// don't hash only if hashedParam is false
 			let hashed = !((hashedParam !== undefined && hashedParam === false));
@@ -709,9 +757,10 @@ module.exports = {
 		 * Add special values from context to coreData 
 		 * eg. session for mobile app
 		 * 
-		 * @param {*} ctx 
-		 * @param {*} coreData 
-		 * @returns 
+		 * @param {any} ctx 
+		 * @param {any} coreData 
+		 * @returns {any}
+		 * @this {import("moleculer").Service}
 		 */
 		specialValuesFromContext(ctx, coreData) {
 			const headers = ctx.meta.headers;

@@ -1,9 +1,12 @@
+// @ts-check
 "use strict";
+
 
 const stretchshop = require("./providers/stretchshop");
 const shoptet = require("./providers/shoptet");
 const woocommerce = require("./providers/woocommerce");
 
+/** @type {any[]} */
 const PROVIDERS = [stretchshop, shoptet, woocommerce];
 
 /**

@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 require("dotenv").config();
@@ -20,14 +21,20 @@ const calcExcludedTypes = ["subscription"];
 
 module.exports = {
 	methods: {
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		checkOrderData(ctx) {
 			this.getOrderWork(ctx).orderErrors.orderErrors = [];
 			let self = this;
 			const businessSettings = SettingsMixin.getSiteSettings("business");
 
 			// get order item types and subtypes - orderCalcItemsTypology
+			/** @type {{ types: any[], subtypes: any[] }} */
 			let orderCalcItemsTypology = { types: [], subtypes: [] };
-			this.getOrderWork(ctx).orderTemp.items.some(function(product){
+			this.getOrderWork(ctx).orderTemp.items.some(function(/** @type {any} */ product){
 				// check if type not in array
 				if ( product?.type && !calcExcludedTypes.includes(product.type) ) {
 					if ( orderCalcItemsTypology.types.indexOf(product.type)===-1 ) {
@@ -39,7 +46,7 @@ module.exports = {
 					}
 				}
 			});
-			Object.keys(this.getOrderWork(ctx).orderTemp.data.deliveryData?.codename || {}).forEach(function(key){
+			Object.keys(this.getOrderWork(ctx).orderTemp.data.deliveryData?.codename || {}).forEach(function(/** @type {any} */ key){
 				if ( !orderCalcItemsTypology.subtypes.includes(key) ) {
 					delete self.getOrderWork(ctx).orderTemp.data.deliveryData.codename[key];
 				}
@@ -60,16 +67,17 @@ module.exports = {
 				let deliveryType = {...this.getOrderWork(ctx).orderTemp.data.deliveryData.codename};
 				this.getOrderWork(ctx).orderTemp.data.deliveryData = { "codename": deliveryType };
 				let deliveryMethodExists = false;
+				/** @type {any[]} */
 				let processedDeliveryMethodCodenames = [];
 				self.getOrderWork(ctx).orderTemp.prices.priceDelivery = 0;
 				self.getOrderWork(ctx).orderTemp.prices.priceDeliveryTaxData = null;
 
 				// go through delivery types of order (like physical, digital, ...)
-				Object.keys(deliveryType).forEach(function(typeKey){
+				Object.keys(deliveryType).forEach(function(/** @type {any} */ typeKey){
 					// check if delivery type has values
 					if (deliveryType[typeKey] !== null) {
 						// loop delivery types of this shop
-						self.settings.order.deliveryMethods.some(function(shopDeliveryType){
+						self.settings.order.deliveryMethods.some(function(/** @type {any} */ shopDeliveryType){
 							if ( !deliveryType[typeKey].value ) {
 								let valueTemp = deliveryType[typeKey];
 								deliveryType[typeKey] = { value: valueTemp };
@@ -88,10 +96,11 @@ module.exports = {
 								// then get delivery price for that type and total items price
 								if ( priceItemsCheck?.prices?.priceItems > 0 ) {
 									// get delivery price for that specific type and items total
-									shopDeliveryType.prices.some(function(deliveryPrice){
+									shopDeliveryType.prices.some(function(/** @type {any} */ deliveryPrice){
 										if ( priceItemsCheck?.prices?.priceItems >= deliveryPrice.range.from && priceItemsCheck?.prices?.priceItems < deliveryPrice.range.to ) {
 											// have match - set the delivery price
 											self.getOrderWork(ctx).orderTemp.prices.priceDelivery += deliveryPrice.price;
+											/** @type {any} */
 											let deliveryProduct = {
 												price: deliveryPrice.price,
 												tax: deliveryPrice.tax
@@ -128,7 +137,7 @@ module.exports = {
 					if ( processedDeliveryMethodCodenames.length>0 ) {
 						// loop typology to see if nothing is missing
 						let typeMissing = false;
-						orderCalcItemsTypology.subtypes.some(function(type){
+						orderCalcItemsTypology.subtypes.some(function(/** @type {any} */ type){
 							if ( processedDeliveryMethodCodenames.indexOf(type)==-1 ) {
 								typeMissing = true;
 								return false;
@@ -177,10 +186,11 @@ module.exports = {
 				let paymentType = this.getOrderWork(ctx).orderTemp.data.paymentData.codename;
 				this.getOrderWork(ctx).orderTemp.data.paymentData = { "codename": paymentType };
 				let paymentMethodExists = false;
+				/** @type {any} */
 				let selectedPaymentMethod = null;
 
 				// check if payment method is set in shop order.js settings
-				this.settings.order.paymentMethods.some(function(shopPaymentType){
+				this.settings.order.paymentMethods.some(function(/** @type {any} */ shopPaymentType){
 					if ( shopPaymentType && shopPaymentType.codename==paymentType ) {
 						// payment method is valid - store its data for later
 						selectedPaymentMethod = paymentType;
@@ -191,10 +201,11 @@ module.exports = {
 						if ( self.getOrderWork(ctx).orderTemp.prices.priceItems <= 0 ) {
 							self.countOrderPrices("items", undefined, undefined, ctx);
 						}
-						shopPaymentType.prices.some(function(paymentPrice){
+						shopPaymentType.prices.some(function(/** @type {any} */ paymentPrice){
 							if ( self.getOrderWork(ctx).orderTemp.prices.priceItems>=paymentPrice.range.from && self.getOrderWork(ctx).orderTemp.prices.priceItems<paymentPrice.range.to ) {
 								// have match set the payment price
 								self.getOrderWork(ctx).orderTemp.prices.pricePayment = paymentPrice.price;
+								/** @type {any} */
 								let paymentProduct = {
 									price: paymentPrice.price,
 									tax: paymentPrice.tax
@@ -216,7 +227,7 @@ module.exports = {
 					// type is set, that means it's limited only to specific subtype
 					// check if payment type restriction IS in itemsTypology.subtypes
 					// if there are more product types in order and this one specific is there, this payment method cannot be used
-					if ( itemsTypology.subtypes.length>1 && itemsTypology.subtypes.indexOf(selectedPaymentMethod.type)>-1 ) {
+					if ( orderCalcItemsTypology.subtypes.length>1 && orderCalcItemsTypology.subtypes.indexOf(selectedPaymentMethod.type)>-1 ) {
 						paymentMethodExists = false;
 						this.getOrderWork(ctx).orderErrors.orderErrors.push({"value": "Payment type", "desc": "not valid"});
 					}
@@ -248,6 +259,12 @@ module.exports = {
 
 		/**
 		 * Count cart items total price and order total prices
+		 * @this {import("moleculer").Service}
+		 * @param {any} calculate
+		 * @param {any} specification
+		 * @param {import("../../../types/domain").StretchShopOrder} order
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		countOrderPrices(calculate, specification, order, ctx) {
 			this.logger.warn("orders.countOrderPrices() - PARAMS: ", calculate, specification, typeof order !== undefined);
@@ -289,23 +306,23 @@ module.exports = {
 					priceSubsFirstPayTotal: 0
 				};
 				order.items
-					.filter(function(item){
+					.filter(function(/** @type {any} */ item){
 						// if specification is set items are filtered for calculation by subtype - eg. only digital items
 						if (specification && specification !== null) {
 							self.logger.error("orders.countOrderPrices() - specification set but empty: ", specification);
 							return [item.type, item.subtype].includes(specification);
 						} else { // otherwise all items except subscriptions, but first count subscriptions separately
 							let subsFirstPriceTotal = 0;
-							order.items.filter(function(subItem){
-								if ( [subItem.type, subItem.subtype].some((i) => i==="subscription") ) {
+							order.items.filter(function(/** @type {any} */ subItem){
+								if ([subItem.type, subItem.subtype].some((i) => i==="subscription") ) {
 									subsFirstPriceTotal += subItem.price;
 								}
 							});
 							order.prices.priceSubsFirstPayTotal = self.formatPrice(subsFirstPriceTotal);
-							return ![item.type, item.subtype].some((i) => calcExcludedTypes.includes(i));
+							return ![item.type, item.subtype].some((/** @type {any} */ i) => calcExcludedTypes.includes(i));
 						}
 					})
-					.forEach(function(value){
+					.forEach(function(/** @type {any} */ value){
 						if ( value.taxData ) {
 							order.prices.priceItems += value.taxData.priceWithTax * value.amount;
 							if ( value.tax && value.tax!=null ) {
@@ -387,6 +404,9 @@ module.exports = {
 
 		/**
 		 * Check if user confirmed order
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		checkConfirmation(ctx) {
 			this.logger.info("orders.checkConfirmation:", { userConfirmation: this.getOrderWork(ctx).orderTemp.dates.userConfirmation, now: Date.now() } );
@@ -402,6 +422,9 @@ module.exports = {
 
 		/**
 		 * Get Delivery and Payment settings
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		getAvailableOrderSettings(ctx) {
 			if ( typeof this.getOrderWork(ctx).orderTemp.settings == "undefined" ) {
@@ -414,13 +437,17 @@ module.exports = {
 
 		/**
 		 * Loop available delivery types
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		getAvailableDeliveries(ctx) {
 			let self = this;
+			/** @type {any[]} */
 			let usedProductTypes = [];
 
 			if (this.getOrderWork(ctx).orderTemp.items && this.getOrderWork(ctx).orderTemp.items.length>0) {
-				Object.keys(this.getOrderWork(ctx).orderTemp.items).forEach((itemKey) => { // loop items
+				Object.keys(this.getOrderWork(ctx).orderTemp.items).forEach((/** @type {any} */ itemKey) => { // loop items
 					if ( usedProductTypes.indexOf(self.getOrderWork(ctx).orderTemp.items[itemKey].subtype)<0 ) {
 						usedProductTypes.push( self.getOrderWork(ctx).orderTemp.items[itemKey].subtype );
 					}
@@ -434,7 +461,7 @@ module.exports = {
 					this.getOrderWork(ctx).orderTemp.settings = {};
 				}
 				this.getOrderWork(ctx).orderTemp.settings.deliveryMethods = [];
-				Object.keys(this.settings.order.deliveryMethods).forEach((deliveryKey) => { // loop deliveries
+				Object.keys(this.settings.order.deliveryMethods).forEach((/** @type {any} */ deliveryKey) => { // loop deliveries
 					if ( usedProductTypes.indexOf(this.settings.order.deliveryMethods[deliveryKey].type)>-1  ) {
 						this.getOrderWork(ctx).orderTemp.settings.deliveryMethods.push(
 							publicDeliveryMethod(this.settings.order.deliveryMethods[deliveryKey])
@@ -447,6 +474,9 @@ module.exports = {
 
 		/**
 		 * Loop available payment types
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		getAvailablePayments(ctx) {
 			if ( typeof this.getOrderWork(ctx).orderTemp.settings === "undefined" ) {
@@ -456,7 +486,7 @@ module.exports = {
 				? this.settings.order.paymentMethods
 				: [];
 			const businessSettings = SettingsMixin.getSiteSettings("business");
-			this.getOrderWork(ctx).orderTemp.settings.paymentMethods = paymentMethods.filter((method) => {
+			this.getOrderWork(ctx).orderTemp.settings.paymentMethods = paymentMethods.filter((/** @type {any} */ method) => {
 				if (method?.codename !== "bank_transfer") {
 					return true;
 				}

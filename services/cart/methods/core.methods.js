@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const crypto = require("node:crypto");
@@ -10,10 +11,19 @@ module.exports = {
 	 */
 	methods: {
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
+		 */
 		newCartHash() {
 			return crypto.randomBytes(32).toString("hex");
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopCart} cart
+		 * @returns {any}
+		 */
 		cartOwnerId(cart) {
 			if (cart?.user == null || cart.user === "") {
 				return null;
@@ -21,6 +31,11 @@ module.exports = {
 			return this.idToString(cart.user);
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		requestUserId(ctx) {
 			const user = ctx.meta?.user;
 			if (!user) {
@@ -34,6 +49,12 @@ module.exports = {
 			return this.idToString(id);
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopCart} cart
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		cartAccessible(cart, ctx) {
 			const owner = this.cartOwnerId(cart);
 			const requestUser = this.requestUserId(ctx);
@@ -46,10 +67,17 @@ module.exports = {
 			return owner === requestUser;
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} hash
+		 * @returns {any}
+		 */
 		issueCartCookie(ctx, hash) {
 			if (!ctx.meta.makeCookies) {
 				ctx.meta.makeCookies = {};
 			}
+			/** @type {any} */
 			const options = {
 				path: "/",
 				signed: true,
@@ -66,6 +94,11 @@ module.exports = {
 			ctx.meta.cookies.cart = hash;
 		},
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
+		 */
 		replaceInaccessibleCart(ctx) {
 			const hash = this.newCartHash();
 			this.issueCartCookie(ctx, hash);
@@ -75,9 +108,10 @@ module.exports = {
 		/**
 		 * Creates new cart record
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} cartCookie 
-		 * @returns Promise
+		 * @param {Record<string, any>} ctx 
+		 * @param {Record<string, any>} cartCookie 
+		 * @returns {any}
+		 * @this {import("moleculer").Service}
 		 */
 		createEmptyCart(ctx, cartCookie) {
 			let userId = this.requestUserId(ctx),
@@ -89,6 +123,7 @@ module.exports = {
 			if (!cartCookie) {
 				this.issueCartCookie(ctx, hash);
 			}
+			/** @type {any} */
 			let entity = {
 				user: userId,
 				ip: ctx.meta.remoteAddress || null,
@@ -100,17 +135,18 @@ module.exports = {
 			};
 			this.logger.info("cart.me - entity: ", entity);
 			return this.adapter.insert(entity)
-				.then(doc => this.transformDocuments(ctx, {}, doc))
-				.then ( json => this.entityChanged("created", json, ctx).then(() => json));
+				.then((/** @type {any} */ doc) => this.transformDocuments(ctx, {}, doc))
+				.then ( (/** @type {any} */ json) => this.entityChanged("created", json, ctx).then(() => json));
 		},
 
 
 		/**
 		 * If product has requirements, adds them with values
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} productAvailable 
-		 * @returns Object
+		 * @param {Record<string, any>} ctx 
+		 * @param {Record<string, any>} productAvailable 
+		 * @returns {any}
+		 * @this {import("moleculer").Service}
 		 */
 		addCartItemRequirements(ctx, productAvailable) {
 			// if requirements available, add them
@@ -118,8 +154,8 @@ module.exports = {
 				productAvailable && productAvailable.data && productAvailable.data.requirements &&
 				productAvailable.data.requirements.inputs) {
 				// loop requirements' input & params to fill in value
-				productAvailable.data.requirements.inputs.some((input, key) => {
-					ctx.params.requirements.some((paramReq) => {
+				productAvailable.data.requirements.inputs.some((/** @type {any} */ input, /** @type {any} */ key) => {
+					ctx.params.requirements.some((/** @type {any} */ paramReq) => {
 						if (input.codename && paramReq.codename && paramReq.value && 
 							input.codename == paramReq.codename) {
 							// codename match, set value of requirement
@@ -136,9 +172,9 @@ module.exports = {
 		/**
 		 * Add available product to cart
 		 * 
-		 * @param {Object} ctx 
-		 * @param {Object} productAvailable 
-		 * @returns Promise
+		 * @returns {any}
+		 * @this {import("moleculer").Service}
+		 * @param {any} object
 		 */
 		prepareForUpdate(object) {
 			let objectToSave = JSON.parse(JSON.stringify(object));
@@ -149,9 +185,15 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {import("../../../types/domain").StretchShopProduct} productAvailable
+		 * @returns {any}
+		 */
 		addToCart(ctx, productAvailable) {
 			return ctx.call("cart.me")
-				.then(cart => {
+				.then((/** @type {any} */ cart) => {
 					if (cart && cart.length>0) {
 						cart = cart[0];
 					}
@@ -195,8 +237,8 @@ module.exports = {
 					// 3. add to cart and write to datasource
 					ctx.meta.cart = cart;
 					return this.adapter.updateById(ctx.meta.cart._id, this.prepareForUpdate(cart))
-						.then(doc => this.transformDocuments(ctx, {}, doc))
-						.then(json => this.entityChanged("updated", json, ctx).then(() => json));
+						.then((/** @type {any} */ doc) => this.transformDocuments(ctx, {}, doc))
+						.then((/** @type {any} */ json) => this.entityChanged("updated", json, ctx).then(() => json));
 				});
 		}
 

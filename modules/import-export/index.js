@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const { listProviders, getProvider } = require("./registry");
 

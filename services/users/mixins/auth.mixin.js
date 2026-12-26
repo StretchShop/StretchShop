@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -7,11 +8,15 @@ const { assertPasswordPolicy } = require("../../../mixins/password.policy");
 
 const LOGIN_AUTH_FAILURE_MESSAGES = new Set(["wrong credentials", "not activated"]);
 
+/**
+ * @param {any} err
+  * @returns {any}
+ */
 function isLoginAuthFailure(err) {
 	if (err?.code !== 422 || !Array.isArray(err.data)) {
 		return false;
 	}
-	return err.data.some((entry) => LOGIN_AUTH_FAILURE_MESSAGES.has(entry?.message));
+	return err.data.some((/** @type {any} */ entry) => LOGIN_AUTH_FAILURE_MESSAGES.has(entry?.message));
 }
 
 module.exports = {
@@ -22,7 +27,7 @@ module.exports = {
 		 * @actions
 		 * @param {Object} user - User entity
 		 *
-		 * @returns {Object} Created entity & token
+		 * @returns {any} Created entity & token
 		 */
 		create: {
 			auth: "required",
@@ -42,6 +47,11 @@ module.exports = {
 					} }
 				} }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				let entity = this.sanitizeRegistrationUser(ctx.params.user);
 				this.logger.info("users.create INCOMING", {
@@ -57,7 +67,7 @@ module.exports = {
 					.then(() => {
 						if (entity.username)
 							return this.adapter.findOne({ username: entity.username })
-								.then(found => {
+								.then((/** @type {any} */ found) => {
 									if (found)
 										return Promise.reject(new MoleculerClientError("Username is exist!", 422, "", [{ field: "username", message: "exists"}]));
 
@@ -66,13 +76,13 @@ module.exports = {
 					.then(() => {
 						if (entity.email)
 							return this.adapter.findOne({ email: entity.email })
-								.then(found => {
+								.then((/** @type {any} */ found) => {
 									if (found)
 										return Promise.reject(new MoleculerClientError("Email is exist!", 422, "", [{ field: "email", message: "exists"}]));
 								});
 
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						if (err instanceof MoleculerClientError || err?.code === 429) {
 							return Promise.reject(err);
 						}
@@ -102,9 +112,9 @@ module.exports = {
 						}
 
 						return this.adapter.insert(entity)
-							.then(doc => this.transformDocuments(ctx, {}, doc))
-							.then(user => this.transformEntity(user, false, ctx))
-							.then(entity => {
+							.then((/** @type {any} */ doc) => this.transformDocuments(ctx, {}, doc))
+							.then((/** @type {any} */ user) => this.transformEntity(user, false, ctx))
+							.then((/** @type {any} */ entity) => {
 								this.entityChanged("created", entity, ctx).then(() => entity);
 								this.logger.info("users.create - User Created: ", {
 									id: entity?.user?._id,
@@ -127,7 +137,7 @@ module.exports = {
 								// return user data
 								return entity;
 							})
-							.catch(err => {
+							.catch((/** @type {any} */ err) => {
 								console.error("users.getCoreData insert error: ", err);
 								return this.Promise.reject(new MoleculerClientError("Can't insert user", 422, "", []));
 							});
@@ -142,7 +152,7 @@ module.exports = {
 		 * @actions
 		 * @param {Object} user - User credentials
 		 *
-		 * @returns {Object} Logged in user with token
+		 * @returns {any} Logged in user with token
 		 */
 		login: {
 			auth: "required",
@@ -154,6 +164,11 @@ module.exports = {
 				}},
 				remember: { type: "boolean", optional: true }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const { email, password } = ctx.params.user;
 				const remember = ctx.params.remember === true;
@@ -164,7 +179,7 @@ module.exports = {
 
 				return this.enforceRateLimit(ctx, "login", { ...loginRate, checkOnly: true })
 					.then(() => this.adapter.findOne({ email: email }))
-					.then(user => {
+					.then((/** @type {any} */ user) => {
 						if (!user) {
 							return this.Promise.reject(new MoleculerClientError("Email or password is invalid!", 422, "", [{ field: "email", message: "wrong credentials"}]));
 						}
@@ -172,7 +187,7 @@ module.exports = {
 							return this.Promise.reject(new MoleculerClientError("User not activated", 422, "", [{ field: "email", message: "not activated"}]));
 						}
 						ctx.meta.issuedTokenVersion = user.security?.tokenVersion ?? 0;
-						return bcrypt.compare(password, user.password).then(res => {
+						return bcrypt.compare(password, user.password).then((/** @type {any} */ res) => {
 							if (!res) {
 								return Promise.reject(new MoleculerClientError("Wrong password!", 422, "", [{ field: "email", message: "wrong credentials"}]));
 							}
@@ -180,10 +195,10 @@ module.exports = {
 								return this.beginAdminMfa(user, remember, ctx);
 							}
 							return this.recordSuccessfulLogin(user, ctx)
-								.then(doc => this.issueLoginSession(doc, ctx, loginRate));
+								.then((/** @type {any} */ doc) => this.issueLoginSession(doc, ctx, loginRate));
 						});
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						if (isLoginAuthFailure(err)) {
 							this.recordRateLimitHit(ctx, "login", loginRate);
 						}
@@ -207,13 +222,18 @@ module.exports = {
 				challengeId: { type: "string", min: 64, max: 64, pattern: /^[a-f0-9]{64}$/ },
 				code: { type: "string", min: 6, max: 6, pattern: /^[0-9]{6}$/ }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const { challengeId, code } = ctx.params;
 				const mfaRate = { limit: 10, windowMs: 15 * 60 * 1000, keyExtra: challengeId };
 
 				return this.enforceRateLimit(ctx, "loginMfa", mfaRate)
 					.then(() => this.adapter.findOne({ "security.mfa.challengeId": challengeId }))
-					.then(user => {
+					.then((/** @type {any} */ user) => {
 						const mfa = user?.security?.mfa;
 						if (!user || user.type !== "admin" || !mfa || mfa.challengeId !== challengeId) {
 							return this.Promise.reject(this.invalidMfaError());
@@ -234,9 +254,9 @@ module.exports = {
 						ctx.params.remember = mfa.remember === true;
 						const loginRate = { limit: 5, windowMs: 15 * 60 * 1000, keyExtra: user.email };
 						return this.recordSuccessfulLogin(user, ctx)
-							.then(doc => this.issueLoginSession(doc, ctx, loginRate));
+							.then((/** @type {any} */ doc) => this.issueLoginSession(doc, ctx, loginRate));
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						if (err instanceof MoleculerClientError || err?.code === 429) {
 							return this.Promise.reject(err);
 						}
@@ -256,13 +276,18 @@ module.exports = {
 			params: {
 				challengeId: { type: "string", min: 64, max: 64, pattern: /^[a-f0-9]{64}$/ }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const { challengeId } = ctx.params;
 				const resendRate = { limit: 5, windowMs: 15 * 60 * 1000, keyExtra: challengeId };
 
 				return this.enforceRateLimit(ctx, "loginMfaResend", { ...resendRate, checkOnly: true })
 					.then(() => this.adapter.findOne({ "security.mfa.challengeId": challengeId }))
-					.then(user => {
+					.then((/** @type {any} */ user) => {
 						const mfa = user?.security?.mfa;
 						if (!user || user.type !== "admin" || !mfa || mfa.challengeId !== challengeId || this.isMfaExpired(mfa)) {
 							if (user?._id && mfa) {
@@ -285,9 +310,9 @@ module.exports = {
 							.then(() => this.adapter.updateById(user._id, { $set: { "security.mfa": rotated.mfa } }))
 							.then(() => this.sendMfaCodeEmail(user, rotated.code, ctx))
 							.then(() => this.mfaChallengeResponse(rotated.mfa.challengeId, rotated.code))
-							.catch(err => {
+							.catch((/** @type {any} */ err) => {
 								return this.adapter.updateById(user._id, { $set: { "security.mfa": previous } })
-									.catch(() => null)
+									.catch(() => /** @type {any} */ (null))
 									.then(() => {
 										if (err instanceof MoleculerClientError || err?.code === 429) {
 											return this.Promise.reject(err);
@@ -297,7 +322,7 @@ module.exports = {
 									});
 							});
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						if (err instanceof MoleculerClientError || err?.code === 429) {
 							return this.Promise.reject(err);
 						}
@@ -314,13 +339,18 @@ module.exports = {
 		 * @actions
 		 * @param {String} email - Target user email
 		 *
-		 * @returns {Object} Impersonated user with token + superadmined flag
+		 * @returns {any} Impersonated user with token + superadmined flag
 		 */
 		loginAs: {
 			auth: "required",
 			params: {
 				email: { type: "email", min: 2 }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				if (ctx.meta.user?.type !== "admin") {
 					return this.Promise.reject(new MoleculerClientError("Not authorized!", 403, "", [{ field: "login", message: "unauthorized"}]));
@@ -328,8 +358,8 @@ module.exports = {
 
 				return this.enforceRateLimit(ctx, "impersonate", { limit: 10, windowMs: 15 * 60 * 1000 })
 					.then(() => this.adapter.findOne({ email: ctx.params.email }))
-					.then(user => this.superloginJWT(user, ctx))
-					.catch(err => {
+					.then((/** @type {any} */ user) => this.superloginJWT(user, ctx))
+					.catch((/** @type {any} */ err) => {
 						if (err instanceof MoleculerClientError) {
 							return this.Promise.reject(err);
 						}
@@ -344,15 +374,20 @@ module.exports = {
 		 * Restore admin session after impersonation.
 		 *
 		 * @actions
-		 * @returns {Object} Admin user with token
+		 * @returns {any} Admin user with token
 		 */
 		restoreAdmin: {
 			auth: "required",
 			params: {},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				return this.enforceRateLimit(ctx, "restoreAdmin", { limit: 20, windowMs: 15 * 60 * 1000 })
 					.then(() => this.restoreAdminSession(ctx))
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						if (err instanceof MoleculerClientError) {
 							return this.Promise.reject(err);
 						}
@@ -364,6 +399,11 @@ module.exports = {
 
 
 		logout: {
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const clearAuthCookies = () => {
 					ctx.meta.user = null;
@@ -375,6 +415,7 @@ module.exports = {
 					if (!ctx.meta.makeCookies) {
 						ctx.meta.makeCookies = {};
 					}
+					/** @type {any} */
 					const clearOpts = {
 						path: "/",
 						signed: true,
@@ -404,16 +445,21 @@ module.exports = {
 		 * @actions
 		 * @param {String} token - JWT token
 		 *
-		 * @returns {Object} Resolved user
+		 * @returns {any} Resolved user
 		 */
 		resolveToken: {
 			cache: false,
 			params: {
 				token: "string"
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
-				return new this.Promise((resolve, reject) => {
-					jwt.verify(ctx.params.token, this.settings.JWT_SECRET, { algorithms: ["HS256"] }, (err, decoded) => {
+				return new this.Promise((/** @type {any} */ resolve, /** @type {any} */ reject) => {
+					jwt.verify(ctx.params.token, this.settings.JWT_SECRET, { algorithms: ["HS256"] }, (/** @type {any} */ err, /** @type {any} */ decoded) => {
 						if (err) {
 							return reject(err);
 						}
@@ -422,10 +468,10 @@ module.exports = {
 					});
 
 				})
-					.then(decoded => {
+					.then((/** @type {any} */ decoded) => {
 						if (decoded.id) {
 							return this.adapter.findById(decoded.id)
-								.then(found => {
+								.then((/** @type {any} */ found) => {
 									if (found?.dates?.dateActivated && (new Date(found.dates.dateActivated).getTime() < Date.now()) ) {
 										const currentTv = found.security?.tokenVersion ?? 0;
 										if ((decoded.tv ?? 0) !== currentTv) {
@@ -441,7 +487,7 @@ module.exports = {
 								});
 						}
 					})
-					.catch(err => {
+					.catch((/** @type {any} */ err) => {
 						console.error("users.resolveToken error: ", err);
 						return this.Promise.reject(new MoleculerClientError("Invalid token", 422, "", []));
 					});
@@ -455,17 +501,22 @@ module.exports = {
 		 *
 		 * @actions
 		 *
-		 * @returns {Object} User entity
+		 * @returns {any} User entity
 		 */
 		me: {
 			auth: "required",
 			cache: {
 				keys: ["#userID", "dates.dateUpdated"]
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				if ( ctx.meta.user?._id ) {
 					return this.getById(ctx.meta.user._id)
-						.then(user => {
+						.then((/** @type {any} */ user) => {
 							if (!user) {
 								return this.Promise.reject(new MoleculerClientError("User not found!", 400));
 							}
@@ -474,19 +525,19 @@ module.exports = {
 							ctx.meta.issuedTokenVersion = user.security?.tokenVersion ?? 0;
 							return this.transformDocuments(ctx, {}, user);
 						})
-						.then(user => {
+						.then((/** @type {any} */ user) => {
 							return this.transformEntity(user, true, ctx);
 						})
-						.then(entity => {
+						.then((/** @type {any} */ entity) => {
 							if (ctx.meta.user?.actAs || ctx.meta.actAs) {
 								entity.user.superadmined = true;
 								entity.user.adminId = ctx.meta.user?.adminId || ctx.meta.adminId;
 							}
 							return entity;
 						})
-						.catch((error) => {
+						.catch((/** @type {any} */ error) => {
 							this.logger.error("users.me error", error);
-							return null;
+							return /** @type {any} */ (null);
 						});
 				}
 			}
@@ -497,15 +548,20 @@ module.exports = {
 		/**
 		 * Password matched for an admin. Store a hashed email code and do not issue a session.
 		 * If the mail send fails, drop the challenge.
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopSessionUser} user
+		 * @param {any} remember
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @returns {any}
 		 */
 		beginAdminMfa(user, remember, ctx) {
 			const { code, mfa } = this.createMfaChallenge(remember);
 			return this.adapter.updateById(user._id, { $set: { "security.mfa": mfa } })
 				.then(() => this.sendMfaCodeEmail(user, code, ctx))
 				.then(() => this.mfaChallengeResponse(mfa.challengeId, code))
-				.catch(err => {
+				.catch((/** @type {any} */ err) => {
 					return this.adapter.updateById(user._id, { $unset: { "security.mfa": "" } })
-						.catch(() => null)
+						.catch(() => /** @type {any} */ (null))
 						.then(() => {
 							if (err instanceof MoleculerClientError || err?.code === 429) {
 								return this.Promise.reject(err);

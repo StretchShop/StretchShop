@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const path = require("path");
 const { MoleculerClientError } = require("moleculer").Errors;

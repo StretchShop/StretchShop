@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const {
 	toLocalized,
@@ -14,6 +16,10 @@ const {
  * @param {object} item
  * @param {{ defaultLang?: string }} opts
  * @returns {object|null}
+ */
+/**
+ * @param {Record<string, any>} item
+ * @param {Record<string, any>} [opts]
  */
 function mapToStretch(item, opts = {}) {
 	const lang = opts.defaultLang || "en";
@@ -45,12 +51,16 @@ function mapToStretch(item, opts = {}) {
  * @param {{ defaultLang?: string }} opts
  * @returns {object}
  */
+/**
+ * @param {Record<string, any>} page
+ * @param {Record<string, any>} [opts]
+ */
 function mapFromStretch(page, opts = {}) {
 	const lang = opts.defaultLang || "en";
 	const title = fromLocalized(page.name, lang);
 	const content = fromLocalized(page.descriptionLong, lang)
 		|| (page.data && Array.isArray(page.data.blocks)
-			? page.data.blocks.map((b) => b.content || "").join("\n")
+			? page.data.blocks.map((/** @type {any} */ b) => b.content || "").join("\n")
 			: "");
 	return {
 		title,
@@ -69,6 +79,7 @@ function mapFromStretch(page, opts = {}) {
  * @param {object} parsed
  * @returns {object[]}
  */
+/** @param {any} parsed */
 function extractItems(parsed) {
 	const channel = (parsed.rss && parsed.rss.channel)
 		|| (parsed.channel)

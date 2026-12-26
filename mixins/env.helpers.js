@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const PRODUCTION = "production";
 const NON_PRODUCTION_ENVS = new Set(["test", "development", "dockerdev"]);
@@ -19,6 +21,10 @@ function isNonProductionEnv() {
 	return !process.env.NODE_ENV || NON_PRODUCTION_ENVS.has(process.env.NODE_ENV);
 }
 
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
 function isInsecureSecretValue(value) {
 	const normalized = value.toString().trim();
 	if (INSECURE_SECRET_VALUES.has(normalized)) {
@@ -31,6 +37,11 @@ function isInsecureSecretValue(value) {
  * Returns env value, or devFallback outside production.
  * Throws when NODE_ENV=production and the variable is missing/empty.
  * Production also rejects well-known placeholder signing secrets.
+ */
+/**
+ * @param {string} name
+ * @param {string|null} [devFallback]
+ * @returns {string|null}
  */
 function getRequiredSecret(name, devFallback = null) {
 	const value = process.env[name];

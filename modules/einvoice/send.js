@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const fs = require("fs");
 const path = require("path");
@@ -11,16 +13,28 @@ function clearAuthCache() {
 	tokenCache.clear();
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function headerValue(value) {
 	return String(value ?? "").replace(/[\r\n]/g, "");
 }
 
+/**
+ * @param {Record<string, Function>|null|undefined} logger
+ * @param {string} level
+ * @param {...any} args
+ */
 function log(logger, level, ...args) {
 	if (logger && typeof logger[level] === "function") {
 		logger[level](...args);
 	}
 }
 
+/**
+ * @param {Record<string, any>} env
+ */
 function readTls(env) {
 	const certPath = String(env.E_INVOICE_CLIENT_CERT || "").trim();
 	const keyPath = String(env.E_INVOICE_CLIENT_KEY || "").trim();
@@ -30,6 +44,7 @@ function readTls(env) {
 	if (!certPath || !keyPath) {
 		throw new Error("e-invoice mTLS needs both E_INVOICE_CLIENT_CERT and E_INVOICE_CLIENT_KEY");
 	}
+	/** @type {{ cert: Buffer, key: Buffer, passphrase?: string, ca?: Buffer }} */
 	const tls = {
 		cert: fs.readFileSync(path.resolve(certPath)),
 		key: fs.readFileSync(path.resolve(keyPath))
@@ -45,6 +60,11 @@ function readTls(env) {
 	return tls;
 }
 
+/**
+ * @param {Record<string, any>} env
+ * @param {Function} request
+ * @param {any} tls
+ */
 async function fetchAccessToken(env, request, tls) {
 	const cacheKey = [
 		env.E_INVOICE_OAUTH_TOKEN_URL,
@@ -57,6 +77,7 @@ async function fetchAccessToken(env, request, tls) {
 	}
 	const params = new URLSearchParams();
 	params.set("grant_type", "client_credentials");
+	/** @type {Record<string, string>} */
 	const headers = {
 		"Content-Type": "application/x-www-form-urlencoded",
 		Accept: "application/json"
@@ -107,7 +128,13 @@ async function fetchAccessToken(env, request, tls) {
  * mTLS client certificates are applied on the connection when set,
  * including the token request. That is how Peppol access points authenticate.
  */
+/**
+ * @param {Record<string, any>} env
+ * @param {Function} request
+ * @param {any} tls
+ */
 async function authHeaders(env, request, tls) {
+	/** @type {Record<string, string>} */
 	const headers = {};
 	if (env.E_INVOICE_OAUTH_TOKEN_URL && env.E_INVOICE_CLIENT_ID && env.E_INVOICE_CLIENT_SECRET) {
 		const token = await fetchAccessToken(env, request, tls);
@@ -133,6 +160,9 @@ async function authHeaders(env, request, tls) {
 	return headers;
 }
 
+/**
+ * @param {Record<string, any>} options
+ */
 async function sendXml(options) {
 	const env = options.env || process.env;
 	const url = String(env.E_INVOICE_URL || "").trim();
@@ -147,7 +177,7 @@ async function sendXml(options) {
 	const body = options.xml || "";
 	headers["Content-Type"] = "application/xml; charset=utf-8";
 	headers.Accept = "application/xml, application/json, text/plain";
-	headers["Content-Length"] = Buffer.byteLength(body);
+	headers["Content-Length"] = String(Buffer.byteLength(body));
 	const method = String(env.E_INVOICE_METHOD || "POST").toUpperCase();
 	log(logger, "info", "einvoice.send() - POST", url);
 	const response = await request({
