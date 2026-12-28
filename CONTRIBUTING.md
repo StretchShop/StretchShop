@@ -15,7 +15,7 @@ More ideas: [How to train our StretchShop](https://github.com/StretchShop/Stretc
 
 ## Prerequisites
 
-- **Node.js 22.23+** (see `engines` in `package.json`; Docker images use Node 22 Alpine)
+- **Node.js 22.24+** (see `engines` in `package.json`; Docker images use Node 22 Alpine)
 - **npm** (lockfile is `package-lock.json`)
 - **MongoDB 7** on `mongodb://localhost:27017` (or set `MONGO_URI`)
 

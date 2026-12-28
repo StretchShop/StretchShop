@@ -6,7 +6,7 @@ Guidance for humans and coding agents working in this repository. Prefer this fi
 
 - **Moleculer REST API** for e-commerce (catalog, cart, checkout, CMS, users, subscriptions).
 - Compiled Vue SPA lives under `public/` — **frontend source is not here**. Customize UI in [stretchshop-front-vue](https://github.com/StretchShop/stretchshop-front-vue) and copy the build into `public/app/`.
-- Runtime: **Node.js 22.23+**, **MongoDB 7**, Moleculer **0.15**. Namespace: `stretchshop`.
+- Runtime: **Node.js 22.24+**, **MongoDB 7**, Moleculer **0.15**. Namespace: `stretchshop`.
 
 ## Quick commands
 

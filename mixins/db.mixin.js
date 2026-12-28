@@ -25,7 +25,7 @@ const DbService	= require("moleculer-db");
  */
 module.exports = function(collection) {
 	if (process.env.MONGO_URI) {
-		// Mongo adapter (driver 7+, MongoDB 7 and later)
+		// Mongo adapter (driver 8+, MongoDB 7 and later)
 		const MongoAdapter = require("../modules/mongo-adapter");
 
 		return {

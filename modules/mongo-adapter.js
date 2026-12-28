@@ -9,7 +9,7 @@ const { MongoClient, ObjectId } = require("mongodb");
 const HEX_ID = /^[a-fA-F0-9]{24}$/;
 
 /**
- * moleculer-db Mongo adapter for MongoDB Node driver 6/7.
+ * moleculer-db Mongo adapter for MongoDB Node driver 6/7/8.
  * Keeps the StretchShop / moleculer-db call signatures:
  * findOne(query), updateById(id, mongoUpdate), removeById -> deleted document.
  */

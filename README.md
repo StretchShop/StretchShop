@@ -11,7 +11,7 @@ It runs on Node.js and the [Moleculer](https://moleculer.services/) microservice
 - **Wiki:** https://github.com/StretchShop/StretchShop/wiki
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
-License: [GPL-3.0](LICENSE). Current package version: **0.7.5**. Requires **Node.js 22.23+**.
+License: [GPL-3.0](LICENSE). Current package version: **0.7.5**. Requires **Node.js 22.24+**.
 
 # Quick start
 
