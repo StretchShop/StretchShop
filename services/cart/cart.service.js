@@ -13,6 +13,7 @@ const CartActionsShop = require("./mixins/cart.actions.shop.mixin");
 const CartActionsAdmin = require("./mixins/cart.actions.admin.mixin");
 
 const CartMethodsCore = require("./methods/core.methods");
+const CartMethodsRequirements = require("./methods/requirements.methods");
 const openApiActionMetadata = require("../../mixins/openapi.action-metadata.mixin");
 
 module.exports = {
@@ -24,6 +25,7 @@ module.exports = {
 		Cron,
 		// methods
 		CartMethodsCore,
+		CartMethodsRequirements,
 		// actions
 		CartActionsShop,
 		CartActionsAdmin,

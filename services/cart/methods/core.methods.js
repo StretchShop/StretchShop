@@ -141,35 +141,6 @@ module.exports = {
 
 
 		/**
-		 * If product has requirements, adds them with values
-		 * 
-		 * @param {Record<string, any>} ctx 
-		 * @param {Record<string, any>} productAvailable 
-		 * @returns {any}
-		 * @this {import("moleculer").Service}
-		 */
-		addCartItemRequirements(ctx, productAvailable) {
-			// if requirements available, add them
-			if (ctx.params.requirements && ctx.params.requirements.length>0 && 
-				productAvailable && productAvailable.data && productAvailable.data.requirements &&
-				productAvailable.data.requirements.inputs) {
-				// loop requirements' input & params to fill in value
-				productAvailable.data.requirements.inputs.some((/** @type {any} */ input, /** @type {any} */ key) => {
-					ctx.params.requirements.some((/** @type {any} */ paramReq) => {
-						if (input.codename && paramReq.codename && paramReq.value && 
-							input.codename == paramReq.codename) {
-							// codename match, set value of requirement
-							productAvailable.data.requirements.inputs[key]["value"] = paramReq.value;
-							return true;
-						}
-					});
-				});
-			}
-			return productAvailable;
-		},
-
-
-		/**
 		 * Add available product to cart
 		 * 
 		 * @returns {any}

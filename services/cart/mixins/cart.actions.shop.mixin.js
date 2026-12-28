@@ -140,11 +140,9 @@ module.exports = {
 						return productAvailable;
 					})
 					.then((/** @type {any} */ productAvailable) => {
-						// if requirements available, add them
-						productAvailable = this.addCartItemRequirements(ctx, productAvailable);
-
-						// manage cart
-						return this.addToCart(ctx, productAvailable);
+						// if requirements available, add them and validate pattern / endpoint
+						return this.addCartItemRequirements(ctx, productAvailable)
+							.then((/** @type {any} */ productWithRequirements) => this.addToCart(ctx, productWithRequirements));
 					})
 					.catch((/** @type {any} */ err) => {
 						console.error("cart.add error: ", err);
