@@ -1,9 +1,15 @@
+// @ts-check
 "use strict";
+
 
 const http = require("http");
 const https = require("https");
 const { URL } = require("url");
 
+/**
+ * @param {{ url: string, method?: string, headers?: Record<string, string>, body?: string, tls?: { cert?: string, key?: string, passphrase?: string, ca?: string } }} opts
+ * @returns {Promise<{ status: number|undefined, body: string }>}
+ */
 function request({ url, method, headers, body, tls }) {
 	return new Promise((resolve, reject) => {
 		let target;
@@ -26,6 +32,7 @@ function request({ url, method, headers, body, tls }) {
 			passphrase: tls?.passphrase,
 			ca: tls?.ca
 		}, (res) => {
+			/** @type {Buffer[]} */
 			const chunks = [];
 			res.on("data", (chunk) => chunks.push(chunk));
 			res.on("end", () => {

@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const crypto = require("crypto");
 const QRCode = require("qrcode");
@@ -79,10 +81,17 @@ function usesPayBySquare(business) {
 	return PAY_BY_SQUARE_COUNTRIES.has(code) || PAY_BY_SQUARE_COUNTRIES.has(country);
 }
 
+/**
+ * @param {unknown} value
+ * @param {number} max
+ */
 function clip(value, max) {
 	return stripDiacritics(value).replace(/[\r\n]+/g, " ").trim().slice(0, max);
 }
 
+/**
+ * @param {unknown} iban
+ */
 function normalizeIban(iban) {
 	return String(iban ?? "").replace(/\s+/g, "").toUpperCase();
 }
@@ -98,6 +107,9 @@ function bicFromBankCode(bankCode) {
 	return /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(value) ? value : "";
 }
 
+/**
+ * @param {unknown} value
+ */
 function roundMoney(value) {
 	const amount = Number(value);
 	if (!Number.isFinite(amount)) {
@@ -106,6 +118,9 @@ function roundMoney(value) {
 	return Math.round(amount * 100) / 100;
 }
 
+/**
+ * @param {Record<string, any>} order
+ */
 function amountDue(order) {
 	const prices = order?.prices || {};
 	if (prices.priceTotalToPay != null && prices.priceTotalToPay !== "") {
@@ -120,6 +135,9 @@ function amountDue(order) {
 	return roundMoney(Math.max(total - paidAmount, 0));
 }
 
+/**
+ * @param {Record<string, any>} order
+ */
 function orderCurrency(order) {
 	const currency = order?.prices?.currency;
 	const code = typeof currency === "string" ? currency : currency?.code;
@@ -127,6 +145,9 @@ function orderCurrency(order) {
 	return /^[A-Z]{3}$/.test(normalized) ? normalized : "EUR";
 }
 
+/**
+ * @param {Record<string, any>} order
+ */
 function paymentReference(order) {
 	return String(order?.invoice?.id || order?.externalCode || order?._id || order?.id || "").trim();
 }
@@ -134,6 +155,7 @@ function paymentReference(order) {
 const PAYMENT_NOTE_MAX = 140;
 
 /** Latin letters that do not decompose under NFD. */
+/** @type {Record<string, string>} */
 const ASCII_LETTERS = {
 	"ł": "l", "Ł": "L",
 	"đ": "d", "Đ": "D",
@@ -148,6 +170,7 @@ const ASCII_LETTERS = {
 	"ľ": "l", "Ľ": "L",
 };
 
+/** @param {any} value */
 function stripDiacritics(value) {
 	return String(value ?? "")
 		.replace(/[łŁđĐøØæÆœŒßþÞðÐŋŊĺĹľĽ]/g, (char) => ASCII_LETTERS[char])
@@ -358,10 +381,12 @@ function buildEpcPayload(payment) {
  * @returns {string}
  */
 function buildPayBySquarePayload(payment) {
+	/** @type {{ iban: string, bic?: string }} */
 	const bankAccount = { iban: payment.iban };
 	if (payment.bic) {
 		bankAccount.bic = payment.bic;
 	}
+	/** @type {Record<string, any>} */
 	const model = {
 		type: PaymentOptions.PaymentOrder,
 		currencyCode: CurrencyCode[payment.currency] || payment.currency || CurrencyCode.EUR,
@@ -386,10 +411,14 @@ function buildPayBySquarePayload(payment) {
 	});
 }
 
+/**
+ * @param {string} payload
+ * @param {string} errorCorrectionLevel
+ */
 function renderQrSvg(payload, errorCorrectionLevel) {
 	return QRCode.toString(payload, {
 		type: "svg",
-		errorCorrectionLevel,
+		errorCorrectionLevel: /** @type {any} */ (errorCorrectionLevel),
 		margin: 1,
 	}).then((svg) => String(svg).replace(/<\?xml[^?]*\?>\s*/g, "").trim());
 }

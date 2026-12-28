@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const {
 	toLocalized,
@@ -13,6 +15,10 @@ const {
  * @param {object} row - CSV row
  * @param {{ defaultLang?: string }} opts
  * @returns {object}
+ */
+/**
+ * @param {Record<string, any>} row
+ * @param {Record<string, any>} [opts]
  */
 function mapToStretch(row, opts = {}) {
 	const lang = opts.defaultLang || "en";
@@ -76,6 +82,10 @@ function mapToStretch(row, opts = {}) {
  * @param {{ defaultLang?: string }} opts
  * @returns {object}
  */
+/**
+ * @param {Record<string, any>} product
+ * @param {Record<string, any>} [opts]
+ */
 function mapFromStretch(product, opts = {}) {
 	const lang = opts.defaultLang || "en";
 	const cats = Array.isArray(product.categories) ? product.categories : [];
@@ -100,6 +110,7 @@ function mapFromStretch(product, opts = {}) {
 	};
 }
 
+/** @param {any} type */
 function mapSubtype(type) {
 	const t = String(type || "").toLowerCase();
 	if (t === "virtual" || t === "downloadable") {
@@ -114,6 +125,7 @@ function mapSubtype(type) {
  * @param {string} text
  * @returns {string[]}
  */
+/** @param {any} text */
 function parseCategoriesColumn(text) {
 	if (!text || !String(text).trim()) {
 		return [];
@@ -135,6 +147,7 @@ function parseCategoriesColumn(text) {
  * @param {object[]} rows
  * @returns {string[]}
  */
+/** @param {any[]} rows */
 function collectPathTextsFromRows(rows) {
 	const paths = new Set();
 	(rows || []).forEach((row) => {

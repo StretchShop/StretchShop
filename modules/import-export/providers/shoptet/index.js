@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const { XMLParser, XMLBuilder } = require("fast-xml-parser");
 const { asArray } = require("../../helpers");
@@ -25,6 +27,10 @@ const builder = new XMLBuilder({
  * Parse Shoptet complete products XML into Stretch entities.
  * Pages are not supported for Shoptet in v1.
  */
+/**
+ * @param {Buffer|string} buffer
+ * @param {Record<string, any>} [opts]
+ */
 function parse(buffer, opts = {}) {
 	const entities = opts.entities || ["products", "categories"];
 	if (entities.includes("pages")) {
@@ -36,7 +42,7 @@ function parse(buffer, opts = {}) {
 	try {
 		parsed = parser.parse(text);
 	} catch (err) {
-		throw new Error("Invalid Shoptet XML: " + err.message, { cause: err });
+		throw new Error("Invalid Shoptet XML: " + (/** @type {Error} */ (err)).message, { cause: err });
 	}
 
 	const shop = parsed.SHOP || parsed.shop || parsed;
@@ -51,11 +57,15 @@ function parse(buffer, opts = {}) {
 		categories = mapCategory.categoriesFromPaths(pathTexts, opts);
 	}
 
-	return { products, categories, pages: [] };
+	return { products, categories, pages: /** @type {any[]} */ ([]) };
 }
 
 /**
  * Serialize Stretch products (+ categories embedded on products) to Shoptet XML.
+ */
+/**
+ * @param {{ products?: any[] }} [data]
+ * @param {Record<string, any>} [opts]
  */
 function serialize({ products = [] } = {}, opts = {}) {
 	const entities = opts.entities || ["products", "categories"];
@@ -92,7 +102,7 @@ module.exports = {
 	},
 	mapToStretch: {
 		product: mapProduct.mapToStretch,
-		category: (pathText, opts) => mapCategory.categoriesFromPaths([pathText], opts)[0],
+		category: (/** @type {any} */ pathText, /** @type {any} */ opts) => mapCategory.categoriesFromPaths([pathText], opts)[0],
 		page: null
 	},
 	mapFromStretch: {

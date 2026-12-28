@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 /**
  * Escape special characters for safe use inside a MongoDB $regex pattern.
@@ -100,6 +102,7 @@ function sanitizeMongoQuery(value, options = {}) {
 		return value;
 	}
 
+	/** @type {Record<string, any>} */
 	const out = {};
 	for (const key of Object.keys(value)) {
 		if (DANGEROUS_KEYS.has(key)) {
@@ -163,6 +166,7 @@ function sanitizeMongoQuery(value, options = {}) {
 function allowlistQueryFields(query, allowedFields, options = {}) {
 	const clean = sanitizeMongoQuery(query || {}, options);
 	const allowed = new Set(allowedFields);
+	/** @type {Record<string, any>} */
 	const out = {};
 	for (const key of Object.keys(clean)) {
 		if (allowed.has(key)) {

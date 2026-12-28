@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const {
 	toLocalized,
@@ -14,6 +16,10 @@ const {
  * @param {{ defaultLang?: string }} opts
  * @returns {object[]}
  */
+/**
+ * @param {any[]} pathTexts
+ * @param {Record<string, any>} [opts]
+ */
 function categoriesFromPaths(pathTexts, opts = {}) {
 	const lang = opts.defaultLang || "en";
 	const byExternalId = new Map();
@@ -23,6 +29,7 @@ function categoriesFromPaths(pathTexts, opts = {}) {
 		if (!parts.length) {
 			return;
 		}
+		/** @type {string[]} */
 		const parentPath = [];
 		parts.forEach((part) => {
 			const slugPart = makeSlug(part);
@@ -49,6 +56,10 @@ function categoriesFromPaths(pathTexts, opts = {}) {
 	return Array.from(byExternalId.values());
 }
 
+/**
+ * @param {Record<string, any>} category
+ * @param {Record<string, any>} [opts]
+ */
 function mapFromStretch(category, opts = {}) {
 	const lang = opts.defaultLang || "en";
 	const parents = Array.isArray(category.parentPath) ? category.parentPath : [];

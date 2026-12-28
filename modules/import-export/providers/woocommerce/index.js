@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const { XMLParser, XMLBuilder } = require("fast-xml-parser");
 const { parseCsv, serializeCsv } = require("../../helpers");
@@ -22,6 +24,10 @@ const wxrBuilder = new XMLBuilder({
 	suppressEmptyNode: true
 });
 
+/**
+ * @param {Buffer|string} buffer
+ * @param {Record<string, any>} [opts]
+ */
 function parse(buffer, opts = {}) {
 	const entities = opts.entities || ["products", "categories", "pages"];
 	const filename = (opts.filename || "").toLowerCase();
@@ -39,8 +45,14 @@ function parse(buffer, opts = {}) {
 	return parseProductsCsv(buf, opts, entities);
 }
 
+/**
+ * @param {Buffer} buf
+ * @param {Record<string, any>} opts
+ * @param {string[]} entities
+ */
 function parseZip(buf, opts, entities) {
 	const files = extractZip(buf);
+	/** @type {{ products: any[], categories: any[], pages: any[] }} */
 	const result = { products: [], categories: [], pages: [] };
 	Object.keys(files).forEach((name) => {
 		const lower = name.toLowerCase();
@@ -63,6 +75,11 @@ function parseZip(buf, opts, entities) {
 	return result;
 }
 
+/**
+ * @param {Buffer} buf
+ * @param {Record<string, any>} opts
+ * @param {string[]} entities
+ */
 function parseProductsCsv(buf, opts, entities) {
 	const text = buf.toString("utf8");
 	const rows = parseCsv(text);
@@ -81,9 +98,14 @@ function parseProductsCsv(buf, opts, entities) {
 		categories = mapCategory.categoriesFromPaths(pathTexts, opts);
 	}
 
-	return { products, categories, pages: [] };
+	return { products, categories, pages: /** @type {any[]} */ ([]) };
 }
 
+/**
+ * @param {Buffer} buf
+ * @param {Record<string, any>} opts
+ * @param {string[]} entities
+ */
 function parseWxr(buf, opts, entities) {
 	if (!entities.includes("pages")) {
 		return { products: [], categories: [], pages: [] };
@@ -92,22 +114,28 @@ function parseWxr(buf, opts, entities) {
 	try {
 		parsed = wxrParser.parse(buf.toString("utf8"));
 	} catch (err) {
-		throw new Error("Invalid WooCommerce/WordPress WXR: " + err.message, { cause: err });
+		throw new Error("Invalid WooCommerce/WordPress WXR: " + (/** @type {Error} */ (err)).message, { cause: err });
 	}
 	const items = mapPage.extractItems(parsed);
 	const pages = items
 		.map((item) => mapPage.mapToStretch(item, opts))
 		.filter(Boolean);
-	return { products: [], categories: [], pages };
+	return { products: /** @type {any[]} */ ([]), categories: /** @type {any[]} */ ([]), pages };
 }
 
+/**
+ * @param {Buffer} buf
+ * @param {Record<string, any>} opts
+ * @param {string[]} entities
+ */
 function parseJsonBundle(buf, opts, entities) {
 	let data;
 	try {
 		data = JSON.parse(buf.toString("utf8"));
 	} catch (err) {
-		throw new Error("Invalid WooCommerce JSON bundle: " + err.message, { cause: err });
+		throw new Error("Invalid WooCommerce JSON bundle: " + (/** @type {Error} */ (err)).message, { cause: err });
 	}
+	/** @type {{ products: any[], categories: any[], pages: any[] }} */
 	const result = { products: [], categories: [], pages: [] };
 	if (data.productsCsv && (entities.includes("products") || entities.includes("categories"))) {
 		const part = parseProductsCsv(Buffer.from(String(data.productsCsv), "utf8"), opts, entities);
@@ -130,6 +158,10 @@ function parseJsonBundle(buf, opts, entities) {
 	return result;
 }
 
+/**
+ * @param {{ products?: any[], categories?: any[], pages?: any[] }} [payload]
+ * @param {Record<string, any>} [opts]
+ */
 function serialize({ products = [], categories = [], pages = [] } = {}, opts = {}) {
 	const entities = opts.entities || ["products", "categories", "pages"];
 	const wantProducts = entities.includes("products") || entities.includes("categories");
@@ -169,6 +201,10 @@ function serialize({ products = [], categories = [], pages = [] } = {}, opts = {
 	};
 }
 
+/**
+ * @param {any[]} pages
+ * @param {Record<string, any>} opts
+ */
 function buildWxr(pages, opts) {
 	const items = (pages || []).map((p) => {
 		const mapped = mapPage.mapFromStretch(p, opts);
@@ -197,20 +233,24 @@ function buildWxr(pages, opts) {
 	return xml.startsWith("<?xml") ? xml : "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + xml;
 }
 
+/** @param {Buffer} buf */
 function isZip(buf) {
 	return buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b;
 }
 
+/** @param {Buffer} buf */
 function looksLikeXml(buf) {
 	const head = buf.slice(0, 200).toString("utf8").trim();
 	return head.startsWith("<");
 }
 
+/** @param {Buffer} buf */
 function looksLikeJson(buf) {
 	const head = buf.slice(0, 200).toString("utf8").trim();
 	return head.startsWith("{") || head.startsWith("[");
 }
 
+/** @param {any[]} list */
 function dedupeByExternalId(list) {
 	const map = new Map();
 	(list || []).forEach((item) => {
@@ -238,7 +278,7 @@ module.exports = {
 	},
 	mapToStretch: {
 		product: mapProduct.mapToStretch,
-		category: (pathText, opts) => mapCategory.categoriesFromPaths([pathText], opts)[0],
+		category: (/** @type {any} */ pathText, /** @type {any} */ opts) => mapCategory.categoriesFromPaths([pathText], opts)[0],
 		page: mapPage.mapToStretch
 	},
 	mapFromStretch: {

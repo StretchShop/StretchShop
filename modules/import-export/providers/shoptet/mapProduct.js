@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const {
 	toLocalized,
@@ -18,6 +20,10 @@ const {
  * @param {{ defaultLang?: string }} opts
  * @returns {object}
  */
+/**
+ * @param {Record<string, any>} item
+ * @param {Record<string, any>} [opts]
+ */
 function mapToStretch(item, opts = {}) {
 	const lang = opts.defaultLang || "en";
 	const code = xmlText(item.CODE) || xmlText(item.GUID) || xmlText(item.ITEM_ID);
@@ -36,6 +42,7 @@ function mapToStretch(item, opts = {}) {
 
 	const categories = collectCategoryPaths(item);
 
+	/** @type {string[]} */
 	const images = [];
 	asArray(item.IMAGES && item.IMAGES.IMAGE ? item.IMAGES.IMAGE : item.IMAGE).forEach((img) => {
 		const url = xmlText(img) || xmlText(img && img.IMAGE_REF);
@@ -92,10 +99,15 @@ function mapToStretch(item, opts = {}) {
  * @param {{ defaultLang?: string }} opts
  * @returns {object}
  */
+/**
+ * @param {Record<string, any>} product
+ * @param {Record<string, any>} [opts]
+ */
 function mapFromStretch(product, opts = {}) {
 	const lang = opts.defaultLang || "en";
 	const code = product.orderCode || product.externalId || product._id || product.id;
 	const cats = Array.isArray(product.categories) ? product.categories : [];
+	/** @type {Record<string, any>} */
 	const item = {
 		CODE: String(code || ""),
 		NAME: fromLocalized(product.name, lang),
@@ -115,6 +127,7 @@ function mapFromStretch(product, opts = {}) {
 	return item;
 }
 
+/** @param {any} item */
 function collectCategoryPaths(item) {
 	const paths = [];
 	const fromCategories = item.CATEGORIES && item.CATEGORIES.CATEGORY
@@ -139,6 +152,7 @@ function collectCategoryPaths(item) {
 	return [...new Set(paths.filter(Boolean))];
 }
 
+/** @param {any} pathText */
 function pathToStretchSlug(pathText) {
 	const parts = splitCategoryPath(pathText);
 	if (!parts.length) {

@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 /**
  * Case-insensitive path match that treats the restriction as a full path

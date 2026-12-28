@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const Cookies = require("cookies");
@@ -23,6 +24,14 @@ module.exports = {
 	 */
 
 	methods: {
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} name
+		 * @param {any} value
+		 * @param {any} options
+		 * @returns {any}
+		 */
 		setCookie(ctx, name, value, options) {
 			if (!ctx.meta.makeCookies) {
 				ctx.meta.makeCookies = {};
@@ -43,7 +52,17 @@ module.exports = {
 			ctx.meta.cookies[name] = value;
 		},
 
-		setAppCookie(ctx, res, name, value, { httpOnly, cookieSecure, sameSite }) {
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} res
+		 * @param {any} name
+		 * @param {any} value
+		 * @param {{ httpOnly?: boolean, cookieSecure?: boolean, sameSite?: any }} [options]
+		 * @returns {any}
+		 */
+		setAppCookie(ctx, res, name, value, options) {
+			const { httpOnly, cookieSecure, sameSite } = options || {};
 			if (cookieSecure) {
 				this.setCookie(ctx, name, value, {
 					signed: true,
@@ -68,16 +87,18 @@ module.exports = {
 		/**
 		 * Manage user independent application cookies - eg. cart, csrf
 		 * 
-		 * @param {Object} ctx 
-		 * @param {String} route 
-		 * @param {Object} req 
-		 * @param {Object} res 
+		 * @param {Record<string, any>} ctx 
+		 * @param {string} route 
+		 * @param {Record<string, any>} req 
+		 * @param {Record<string, any>} res 
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		cookiesManagement(ctx, route, req, res) {
 			const cookieKey = getRequiredSecret("COOKIES_KEY", "Lvj1MalbaTe6k");
 			const bsKeys = SettingsMixin.getSiteSettings("business", true);
 
-			res.cookies = new Cookies(req, res, { keys: [cookieKey] });
+			res.cookies = new Cookies(/** @type {any} */ (req), /** @type {any} */ (res), { keys: [cookieKey] });
 
 			const cookies = this.parseCookies(req.headers.cookie);
 			ctx.meta.cookies = cookies;
@@ -121,7 +142,7 @@ module.exports = {
 					sameSite,
 				});
 				try {
-					const cookieData = jwt.verify(cookies.session, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+					const cookieData = /** @type {any} */ (jwt.verify(cookies.session, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 					if (cookieData?.token) {
 						this.setAppCookie(ctx, res, "csrf", cookieData.token, {
 							httpOnly: false,
@@ -139,18 +160,19 @@ module.exports = {
 		/**
 		 * Check if CSRF token is valid
 		 *
-		 * @param {Context} ctx
-		 * @param {IncomingRequest} req
-		 * @returns {Boolean}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} req
+		 * @returns {boolean}
+		 * @this {import("moleculer").Service}
 		 */
 		checkCsrfToken(ctx, req) {
 			if (ctx.meta.headers?.authorization) {
 				const cookies = this.parseCookies(req.headers.cookie);
-				const token = ctx.meta.headers.authorization.split("Token ");
+				const token = String(ctx.meta.headers.authorization).split("Token ");
 				if (token[1] && cookies.session) {
 					let cookieData;
 					try {
-						cookieData = jwt.verify(cookies.session, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+						cookieData = /** @type {any} */ (jwt.verify(cookies.session, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 					} catch {
 						this.logger.warn("CSRF session cookie verification failed");
 						return false;
@@ -164,7 +186,7 @@ module.exports = {
 					}
 					const verifyKey = ctx.meta.remoteAddress + "--" + cookieData?.issued;
 					try {
-						const decoded = jwt.verify(presented, verifyKey, { algorithms: ["HS256"] });
+						const decoded = /** @type {any} */ (jwt.verify(presented, verifyKey, { algorithms: ["HS256"] }));
 						if (decoded?.token === cookieData?.token) {
 							return true;
 						}
@@ -187,10 +209,12 @@ module.exports = {
 		 * Check the token value & resolve the user by the token.
 		 * The resolved user will be available in `ctx.meta.user`
 		 *
-		 * @param {Context} ctx
-		 * @param {Object} route
-		 * @param {IncomingRequest} req
-		 * @returns {Promise}
+		 * @returns {any}
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} route
+		 * @param {any} req
+		 * @param {any} res
 		 */
 		authenticate(ctx, route, req, res) {
 			ctx.meta.headers = req.headers;
@@ -241,10 +265,10 @@ module.exports = {
 
 			// authorization core
 			return this.Promise.resolve(token)
-				.then(token => {
+				.then((/** @type {any} */ token) => {
 					if (token && token.toString().trim() !== "") {
 						return ctx.call("users.resolveToken", { token: token })
-							.then(user => {
+							.then((/** @type {any} */ user) => {
 								if (user !== undefined && user && user.length > 0) {
 									user = user[0];
 								}
@@ -264,7 +288,7 @@ module.exports = {
 							});
 					}
 				})
-				.then(user => {
+				.then((/** @type {any} */ user) => {
 					// compare the current request api endpoint path with the user restrictions
 					if (user?.restrictions && user.restrictions.length > 0) {
 						const reqMethod = (req.method || "").toUpperCase();
@@ -272,7 +296,7 @@ module.exports = {
 
 						// compare all user restrictions with the current request api endpoint path
 						// if current api endpoint path includes any of the user restrictions, throw an error
-						const restricted = user.restrictions.some(restriction => {
+						const restricted = user.restrictions.some((/** @type {any} */ restriction) => {
 							this.logger.info("api.authenticate() restriction: ", restriction, reqMethod, req.parsedUrl);
 							return restrictionMatchesRequest(restriction, reqMethod, req.parsedUrl);
 						});
@@ -284,13 +308,13 @@ module.exports = {
 					}
 					return user;
 				})
-				.then(user => {
+				.then((/** @type {any} */ user) => {
 					if (req.$action?.auth == "required" && !user) {
 						throw new ApiGateway.Errors.UnAuthorizedError("NO_RIGHTS");
 					}
 					return user;
 				})
-				.catch(err => {
+				.catch((/** @type {any} */ err) => {
 					if (!(err instanceof ApiGateway.Errors.UnAuthorizedError)) {
 						this.logger.warn("Authentication failed", err);
 						throw new ApiGateway.Errors.UnAuthorizedError("AUTHENTICATION_FAILED");
@@ -300,6 +324,13 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} res
+		 * @param {any} status
+		 * @param {any} error
+		 * @returns {any}
+		 */
 		respondUploadError(res, status, error) {
 			if (res.headersSent || res.writableEnded) {
 				return;
@@ -319,6 +350,11 @@ module.exports = {
 		/**
 		 * parse form with uploaded files, copy files according to paths
 		 * allowed: jpeg, png, webp, gif, pdf, zip
+		 * @this {import("moleculer").Service}
+		 * @param {any} req
+		 * @param {any} res
+		 * @param {any} activePath
+		 * @returns {any}
 		 */
 		parseUploadedFile(req, res, activePath) {
 			const self = this;
@@ -332,7 +368,7 @@ module.exports = {
 				"application/zip",
 			]);
 
-			const finishParseError = (err, status = 400, message = "Upload failed") => {
+			const finishParseError = (/** @type {any} */ err, status = 400, message = "Upload failed") => {
 				self.logger.error("api.parseUploadedFile() ERROR:", err);
 				self.respondUploadError(res, status, message);
 			};
@@ -341,6 +377,10 @@ module.exports = {
 				const form = formidable.formidable({
 					multiples: true,
 					maxFileSize: 5 * 1024 * 1024,
+					/**
+					 * @this {import("moleculer").Service}
+					 * @returns {any}
+		 */
 					filter({ mimetype }) {
 						self.logger.info("api.parseUploadedFile() MIMETYPE: ", mimetype);
 						return ALLOWED_MIME.has(mimetype);
@@ -348,11 +388,11 @@ module.exports = {
 				});
 				this.logger.info("api.parseUploadedFile() #2", form);
 				if (typeof form.on === "function") {
-					form.on("error", (formErr) => {
+					form.on("error", (/** @type {any} */ formErr) => {
 						finishParseError(formErr, 400, "Upload failed");
 					});
 				}
-				return form.parse(req, (err, fields, files) => {
+				return form.parse(req, (/** @type {any} */ err, /** @type {any} */ fields, /** @type {any} */ files) => {
 					try {
 						self.logger.info("api.parseUploadedFile() #2.5", err, fields, files);
 						if (err) {
@@ -412,7 +452,7 @@ module.exports = {
 											};
 										});
 									})
-									.catch(moveErr => {
+									.catch((/** @type {any} */ moveErr) => {
 										self.logger.error("api.parseuploadeFile() files ensudeDir ERROR", moveErr);
 										return { "id": property, "from": uploaded.originalFilename || uploaded.name, "success": false, "error": moveErr };
 									}));
@@ -424,9 +464,9 @@ module.exports = {
 						}
 
 						return Promise.all(promises)
-							.then((values) => {
+							.then((/** @type {any} */ values) => {
 								let fileErrors = false;
-								values.forEach((v) => {
+								values.forEach((/** @type {any} */ v) => {
 									if (v.success !== true) {
 										fileErrors = true;
 									}
@@ -456,9 +496,9 @@ module.exports = {
 								}));
 								return values;
 							})
-							.catch(allErr => {
+							.catch((/** @type {any} */ allErr) => {
 								finishParseError(allErr, 400, "Upload failed");
-								return null;
+								return /** @type {any} */ (null);
 							});
 					} catch (parseCbErr) {
 						finishParseError(parseCbErr, 400, "Upload failed");
@@ -474,6 +514,10 @@ module.exports = {
 		/**
 		 * Multipart handler for catalog import/export uploads.
 		 * Accepts XML/CSV/JSON/ZIP (larger than image uploads) and calls import-export.import.
+		 * @this {import("moleculer").Service}
+		 * @param {any} req
+		 * @param {any} res
+		 * @returns {any}
 		 */
 		processImportExportUpload(req, res) {
 			req["$action"] = {
@@ -502,6 +546,10 @@ module.exports = {
 					const form = formidable.formidable({
 						multiples: false,
 						maxFileSize: 50 * 1024 * 1024,
+						/**
+						 * @this {import("moleculer").Service}
+						 * @returns {any}
+		 */
 						filter({ mimetype }) {
 							if (!mimetype) {
 								return true;
@@ -510,8 +558,8 @@ module.exports = {
 						}
 					});
 
-					return new Promise((resolve) => {
-						form.parse(req, (err, fields, files) => {
+					return new Promise((/** @type {any} */ resolve) => {
+						form.parse(req, (/** @type {any} */ err, /** @type {any} */ fields, /** @type {any} */ files) => {
 							if (err) {
 								self.logger.error("api.processImportExportUpload parse ERROR", err);
 								self.respondUploadError(res, 400, "Upload failed");
@@ -519,7 +567,7 @@ module.exports = {
 								return;
 							}
 
-							const firstField = (name) => {
+							const firstField = (/** @type {any} */ name) => {
 								const v = fields?.[name];
 								if (Array.isArray(v)) {
 									return v[0];
@@ -533,7 +581,7 @@ module.exports = {
 								try {
 									entities = JSON.parse(entities);
 								} catch {
-									entities = String(entities).split(",").map((s) => s.trim()).filter(Boolean);
+									entities = String(entities).split(",").map((/** @type {any} */ s) => s.trim()).filter(Boolean);
 								}
 							}
 
@@ -548,7 +596,7 @@ module.exports = {
 							}
 
 							fs.readFile(uploaded.filepath)
-								.then((buffer) => {
+								.then((/** @type {any} */ buffer) => {
 									return req.$ctx.call("import-export.import", {
 										provider,
 										entities,
@@ -556,7 +604,7 @@ module.exports = {
 										_fileBuffer: buffer
 									});
 								})
-								.then((result) => {
+								.then((/** @type {any} */ result) => {
 									if (res.headersSent || res.writableEnded) {
 										resolve(result);
 										return;
@@ -565,7 +613,7 @@ module.exports = {
 									res.end(JSON.stringify(result));
 									resolve(result);
 								})
-								.catch((callErr) => {
+								.catch((/** @type {any} */ callErr) => {
 									self.logger.error("api.processImportExportUpload call ERROR", callErr);
 									const status = callErr?.code || 400;
 									self.respondUploadError(res, status, callErr?.message || "Import failed");
@@ -577,7 +625,7 @@ module.exports = {
 						});
 					});
 				})
-				.catch((err) => {
+				.catch((/** @type {any} */ err) => {
 					this.logger.error("api.processImportExportUpload ERROR", err);
 					const status = err?.code === 401 ? 401 : 400;
 					this.respondUploadError(res, status, "Upload failed");
@@ -587,8 +635,10 @@ module.exports = {
 
 		/**
 		 * 
-		 * @param {*} req 
-		 * @param {*} res 
+		 * @param {any} req 
+		 * @param {any} res 
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		processUpload(req, res) {
 			req["$action"] = {
@@ -618,7 +668,7 @@ module.exports = {
 						return req.$ctx.call(activePath.checkAuthorAction, {
 							data: activePath.checkAuthorActionParams
 						})
-							.then(result => {
+							.then((/** @type {any} */ result) => {
 								this.logger.info("api.processUpload author:", result);
 								if (result === true && userType &&
 									activePath.validUserTypes.includes(userType)) {
@@ -632,7 +682,7 @@ module.exports = {
 					}
 					this.respondUploadError(res, 403, "Upload not allowed");
 				})
-				.catch((err) => {
+				.catch((/** @type {any} */ err) => {
 					this.logger.error("api.processUpload() ERROR", err);
 					const status = err?.code === 401 ? 401 : 400;
 					this.respondUploadError(res, status, "Upload failed");
@@ -642,7 +692,9 @@ module.exports = {
 
 		/**
 		 * Anything you want to be called after route was called
-		 * @param {*} actionData 
+		 * @param {any} actionData 
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		afterCallAction(actionData) {
 			if (actionData) {

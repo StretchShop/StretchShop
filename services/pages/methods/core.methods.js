@@ -223,7 +223,7 @@ module.exports = {
 
 							// check if page requires user to have some product
 							if (
-								!(ctx.meta && ctx.meta.user && ctx.meta.user.type === "admin") &&
+								!(ctx.meta?.user?.type === "admin") &&
 								result && result.staticData?.data?.requirements?.userdata?.products?.length > 0
 							) {
 								// if we have user, check his contentDependencies

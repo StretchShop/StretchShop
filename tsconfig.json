@@ -1,0 +1,34 @@
+{
+	"compilerOptions": {
+		"allowJs": true,
+		"checkJs": false,
+		"noEmit": true,
+		"target": "es2024",
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"maxNodeModuleJsDepth": 0,
+		"resolveJsonModule": true,
+		"forceConsistentCasingInFileNames": true,
+		"strict": false,
+		"noImplicitAny": true,
+		"useUnknownInCatchVariables": false
+	},
+	"include": [
+		"services/**/*.js",
+		"mixins/**/*.js",
+		"modules/**/*.js",
+		"scripts/**/*.js",
+		"moleculer.config.js",
+		"types/**/*.d.ts",
+		"types/**/*.js"
+	],
+	"exclude": [
+		"public",
+		"coverage",
+		"node_modules",
+		"docs/openapi/action-openapi.js",
+		"services/coverage"
+	]
+}

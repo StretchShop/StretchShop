@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const path = require("path");
 const mkdir = require("mkdirp").sync;
@@ -6,19 +8,35 @@ const mkdir = require("mkdirp").sync;
 const DbService	= require("moleculer-db");
 // const DbService	= require("@stretchshop/moleculer-db");
 
+/**
+ * @typedef {import("moleculer").Service & {
+ *   adapter: import("../types/moleculer").StretchShopDbAdapter,
+ *   clearCache?: () => Promise<any>,
+ *   idToString: (id: any) => any,
+ *   isObjectIdLike: (value: any) => boolean,
+ *   sanitizeForMongoUpdate: (value: any) => any,
+ *   fixStringToId: (idString: any) => any,
+ *   fixRequestIds: (request: any, idAnalysis?: boolean) => any
+ * }} DbServiceThis
+ */
+
+/**
+ * @param {string} collection
+ */
 module.exports = function(collection) {
 	if (process.env.MONGO_URI) {
-		// Mongo adapter
-		const MongoAdapter = require("moleculer-db-adapter-mongo");
+		// Mongo adapter (driver 8+, MongoDB 7 and later)
+		const MongoAdapter = require("../modules/mongo-adapter");
 
 		return {
 			mixins: [DbService],
-			adapter: new MongoAdapter(process.env.MONGO_URI, { 
-				useNewUrlParser: true,
-				useUnifiedTopology: true
-			}),
+			adapter: new MongoAdapter(process.env.MONGO_URI),
 			collection,
 			methods: {
+				/**
+				 * @this {DbServiceThis}
+				 * @param {any} idString
+				 */
 				fixStringToId(idString) {
 					if ( typeof this.adapter.stringToObjectID !== "undefined" ) {
 						return this.adapter.stringToObjectID(idString);
@@ -26,6 +44,11 @@ module.exports = function(collection) {
 					return idString;
 				},
 
+				/**
+				 * @this {DbServiceThis}
+				 * @param {any} id
+				 * @returns {any}
+				 */
 				idToString(id) {
 					if (id == null || id === "") {
 						return id;
@@ -61,12 +84,21 @@ module.exports = function(collection) {
 					return String(id);
 				},
 
+				/**
+				 * @param {any} value
+				 * @returns {boolean}
+				 */
 				isObjectIdLike(value) {
 					return value != null && typeof value === "object" &&
 						(value._bsontype === "ObjectID" || value._bsontype === "ObjectId" ||
 							(typeof value.toHexString === "function" && value.id != null));
 				},
 
+				/**
+				 * @this {DbServiceThis}
+				 * @param {any} value
+				 * @returns {any}
+				 */
 				sanitizeForMongoUpdate(value) {
 					if (value == null) {
 						return value;
@@ -90,6 +122,7 @@ module.exports = function(collection) {
 					if (this.isObjectIdLike(value)) {
 						return this.idToString(value);
 					}
+					/** @type {Record<string, any>} */
 					const sanitized = {};
 					Object.keys(value).forEach(key => {
 						sanitized[key] = this.sanitizeForMongoUpdate(value[key]);
@@ -97,6 +130,12 @@ module.exports = function(collection) {
 					return sanitized;
 				},
 
+				/**
+				 * @this {DbServiceThis}
+				 * @param {any} request
+				 * @param {boolean} [idAnalysis]
+				 * @returns {any}
+				 */
 				fixRequestIds(request, idAnalysis) {
 					let self = this;
 					const regex = /^[a-fA-F0-9]{24}$/; // MongoDb ObjectId.toString() has 24 characters
@@ -106,7 +145,7 @@ module.exports = function(collection) {
 						// if request is array, for values and fix any _id
 						if ( request.constructor === Array && request.length > 0) {
 							request.forEach( (v, i) => {
-								if (v.constructor === String && regex.test(v)) {
+								if (v.constructor === String && regex.test(/** @type {string} */ (v))) {
 									request[i] = self.fixStringToId(v);
 								} else if (request[i].constructor === Array || request[i].constructor === Object ) {
 									request[i] = self.fixRequestIds(request[i], idAnalysis);
@@ -117,7 +156,7 @@ module.exports = function(collection) {
 						if ( request.constructor === Object && Object.keys(request).length > 0) {
 							Object.keys(request).forEach(k => {
 								if (typeof request[k] !== "undefined" && request[k] !== null) {
-									if (idAnalysis && request[k].constructor === String && regex.test(request[k])) {
+									if (idAnalysis && request[k].constructor === String && regex.test(/** @type {string} */ (request[k]))) {
 										request[k] = self.fixStringToId(request[k]);
 									} else if (k === "_id") {
 										request[k] = self.fixRequestIds(request[k], true);
@@ -130,7 +169,7 @@ module.exports = function(collection) {
 							});
 						} else 
 						// string
-						if (request.constructor === String && regex.test(request)) {
+						if (request.constructor === String && regex.test(/** @type {string} */ (request))) {
 							request = self.fixStringToId(request);
 						}
 					}
@@ -151,15 +190,29 @@ module.exports = function(collection) {
 		adapter: new DbService.MemoryAdapter({ filename: `./data/${collection}.db` }),
 
 		methods: {
+			/**
+			 * @this {DbServiceThis}
+			 * @param {string} type
+			 * @param {any} json
+			 * @param {import("moleculer").Context} ctx
+			 */
 			entityChanged(type, json, ctx) {
 				return this.clearCache().then(() => {
 					const eventName = `${this.name}.entity.${type}`;
 					this.broker.emit(eventName, { meta: ctx.meta, entity: json });
 				});
 			},
+			/**
+			 * @param {any} idString
+			 */
 			fixStringToId(idString) {
 				return idString;
 			},
+			/**
+			 * @this {DbServiceThis}
+			 * @param {any} id
+			 * @returns {any}
+			 */
 			idToString(id) {
 				if (id == null || id === "") {
 					return id;
@@ -175,6 +228,11 @@ module.exports = function(collection) {
 			isObjectIdLike() {
 				return false;
 			},
+			/**
+			 * @this {DbServiceThis}
+			 * @param {any} value
+			 * @returns {any}
+			 */
 			sanitizeForMongoUpdate(value) {
 				if (value == null) {
 					return value;
@@ -192,6 +250,7 @@ module.exports = function(collection) {
 				if (Array.isArray(value)) {
 					return value.map(v => this.sanitizeForMongoUpdate(v));
 				}
+				/** @type {Record<string, any>} */
 				const sanitized = {};
 				Object.keys(value).forEach(key => {
 					sanitized[key] = this.sanitizeForMongoUpdate(value[key]);

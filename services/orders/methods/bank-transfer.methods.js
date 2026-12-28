@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -7,6 +8,8 @@ const {
 	buildBankTransferQr,
 } = require("../../../modules/payments/bank-transfer-qr");
 
+/**
+ */
 function isDevelopmentEnv() {
 	return process.env.NODE_ENV === "development" || process.env.NODE_ENV === "dockerdev";
 }
@@ -23,12 +26,17 @@ module.exports = {
 			params: {
 				orderId: { type: "string", min: 1 },
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				if (!isDevelopmentEnv()) {
 					return Promise.reject(new MoleculerClientError("Not found", 404));
 				}
 				return this.adapter.findById(ctx.params.orderId)
-					.then((order) => {
+					.then((/** @type {any} */ order) => {
 						if (!order) {
 							return Promise.reject(new MoleculerClientError("Not found", 404));
 						}
@@ -38,7 +46,7 @@ module.exports = {
 						}
 						return buildBankTransferQr({ order, business });
 					})
-					.then((result) => {
+					.then((/** @type {any} */ result) => {
 						if (!result?.svg) {
 							return result;
 						}
@@ -53,8 +61,9 @@ module.exports = {
 		 * Generate a bank-transfer QR SVG and store it on the order.
 		 * Persists `data.paymentData.lastQr` when the order already has an id.
 		 *
-		 * @param {*} order
+		 * @param {any} order
 		 * @returns {Promise<*>}
+		 * @this {import("moleculer").Service}
 		 */
 		generateBankTransferQr(order) {
 			if (order?.data?.paymentData?.codename !== "bank_transfer") {
@@ -65,7 +74,7 @@ module.exports = {
 				return Promise.resolve(order);
 			}
 			return buildBankTransferQr({ order, business })
-				.then((result) => {
+				.then((/** @type {any} */ result) => {
 					order.data.paymentData.lastQr = result.svg;
 					order.data.paymentData.bankAccount = result.bankAccount;
 					const orderId = order._id || order.id;
@@ -79,7 +88,7 @@ module.exports = {
 						},
 					}).then(() => order);
 				})
-				.catch((error) => {
+				.catch((/** @type {any} */ error) => {
 					this.logger?.error("orders.generateBankTransferQr() - failed:", error);
 					return order;
 				});

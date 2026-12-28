@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 require("dotenv").config();
@@ -18,6 +19,15 @@ const calcExcludedTypes = ["subscription"];
 
 module.exports = {
 	methods: {
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {import("../../../types/domain").StretchShopOrder} order
+		 * @param {any} paymentData
+		 * @param {any} paymentProvider
+		 * @param {any} action
+		 * @returns {any}
+		 */
 		orderPaymentReceived(ctx, order, paymentData, paymentProvider, action) {
 			// TODO - HERE check if order is fully paid or just partially
 			if (paymentProvider && paymentProvider !== "admin") {
@@ -36,7 +46,7 @@ module.exports = {
 			};
 			const saveOrder = () => {
 				return this.adapter.updateById(order._id, this.prepareForUpdate(order))
-					.then(orderUpdated => {
+					.then((/** @type {any} */ orderUpdated) => {
 						this.entityChanged("updated", orderUpdated, ctx);
 						return orderUpdated;
 					});
@@ -44,7 +54,7 @@ module.exports = {
 			if (order.dates?.emailPaidSent && order.invoice?.id) {
 				this.logger.info("orders.orderPaymentReceived() - skip invoice/email, already sent", { orderId: order._id });
 				// Idempotent webhook / re-entry: do not re-run afterPaidActions.
-				return saveOrder().then(orderUpdated => orderUpdated.invoice);
+				return saveOrder().then((/** @type {any} */ orderUpdated) => orderUpdated.invoice);
 			}
 			// Write `paid` before the invoice. PDF and e-invoice failures must
 			// not leave a captured Stripe charge on status `saved`.
@@ -52,7 +62,7 @@ module.exports = {
 			const persistPaid = paidNow ? saveOrder() : Promise.resolve();
 			return persistPaid
 				.then(() => this.generateInvoice(order, ctx))
-				.then(invoice => {
+				.then((/** @type {any} */ invoice) => {
 					if (invoice) {
 						order.invoice = order.invoice || {};
 						order.invoice.html = invoice.html;
@@ -61,8 +71,8 @@ module.exports = {
 							order.invoice.einvoice = invoice.einvoice;
 						}
 					}
-					return saveOrder().then(orderUpdated => {
-						payment.invoice = orderUpdated.invoice || invoice || null;
+					return saveOrder().then((/** @type {any} */ orderUpdated) => {
+						(/** @type {any} */ (payment)).invoice = orderUpdated.invoice || invoice || null;
 						return this.invokeAfterPaidActions(orderUpdated, ctx, payment)
 							.then(() => orderUpdated.invoice);
 					});
@@ -75,15 +85,11 @@ module.exports = {
 		 * overridable `afterPaidActions` hook (products + subscriptions).
 		 * Hook errors are logged and do not fail the payment flow.
 		 *
-		 * @param {Object} order
-		 * @param {Object} ctx
-		 * @param {Object} [payment]
-		 * @param {Object} [payment.paymentData] - gateway / admin payment payload
-		 * @param {string} [payment.paymentProvider] - e.g. "stripe", "admin"
-		 * @param {string} [payment.action] - "products" | "subscription"
-		 * @param {Object} [payment.invoice]
-		 * @param {Object} [payment.subscription] - when payment is for a subscription
 		 * @returns {Promise<*>}
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopOrder} order
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} payment
 		 */
 		invokeAfterPaidActions(order, ctx, payment = {}) {
 			if (!order || order.status !== "paid") {
@@ -95,15 +101,15 @@ module.exports = {
 				action: payment.action
 			});
 
-			const runSafe = (name, fn) => {
+			const runSafe = (/** @type {any} */ name, /** @type {any} */ fn) => {
 				if (typeof fn !== "function") {
 					return Promise.resolve(null);
 				}
 				try {
 					return Promise.resolve(fn.call(this, order, ctx, payment))
-						.catch(err => {
+						.catch((/** @type {any} */ err) => {
 							this.logger.error(`orders.${name}() error:`, err);
-							return null;
+							return /** @type {any} */ (null);
 						});
 				} catch (err) {
 					this.logger.error(`orders.${name}() error:`, err);
@@ -120,6 +126,9 @@ module.exports = {
 		 * Amount the product PaymentIntent was created for.
 		 * priceTotal already includes item quantities, delivery and the payment fee.
 		 * Fall back to those parts when an older order has no total stored.
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopOrder} order
+		 * @returns {any}
 		 */
 		expectedProductCharge(order) {
 			const total = Number(order?.prices?.priceTotal);
@@ -147,6 +156,10 @@ module.exports = {
 		/**
 		 * Webhook amounts are already in major units. Allow one cent for
 		 * the PaymentIntent having been truncated with parseInt.
+		 * @this {import("moleculer").Service}
+		 * @param {any} expected
+		 * @param {any} paid
+		 * @returns {any}
 		 */
 		stripeChargeMatches(expected, paid) {
 			if (!Number.isFinite(expected) || !Number.isFinite(paid)) {
@@ -156,15 +169,25 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {import("../../../types/domain").StretchShopOrder} order
+		 * @param {any} paymentData
+		 * @param {any} paymentProvider
+		 * @param {any} action
+		 * @returns {any}
+		 */
 		updateOrderPaymentState(ctx, order, paymentData, paymentProvider, action) {
 			// get payment data and compare it with order data
 			// according to it, update order status
+			/** @type {any} */
 			const expectedAmounts = {
 				"products": this.expectedProductCharge(order),
 				"subscriptions": {}
 			};
 			if (order?.items?.length > 0) {
-				order.items.forEach(item => {
+				order.items.forEach((/** @type {any} */ item) => {
 					if (item.type === "subscription") {
 						const itemId = item._id ? item._id : item.id;
 						expectedAmounts.subscriptions[itemId] = {
@@ -209,6 +232,11 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} element
+		 * @returns {any}
+		 */
 		getPaymentResultDedupeKey(element) {
 			if (!element || typeof element !== "object") {
 				return null;
@@ -218,6 +246,11 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} element
+		 * @returns {any}
+		 */
 		extractPaymentAmount(element) {
 			if (!element || typeof element !== "object") {
 				return 0;
@@ -235,6 +268,11 @@ module.exports = {
 		},
 
 
+		/**
+		 * @this {import("moleculer").Service}
+		 * @param {any} paymentData
+		 * @returns {any}
+		 */
 		calculatePaidAmountTotal(paymentData) {
 			let total = 0;
 			const seen = new Set();
@@ -254,10 +292,11 @@ module.exports = {
 
 		/**
 		 * 
-		 * @param {Object} order 
-		 * @param {Object} response 
 		 * 
-		 * @returns {Object} order updated
+		 * @returns {any} order updated
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopOrder} order
+		 * @param {any} paymentData
 		 */
 		updatePaidOrderData(order, paymentData) {
 			order.dates.datePaid = new Date();
@@ -269,7 +308,7 @@ module.exports = {
 			}
 			const paymentId = paymentData?.id;
 			const alreadyLogged = paymentId && order.data.paymentData.lastResponseResult.some(
-				(element) => element && element.id === paymentId
+				(/** @type {any} */ element) => element && element.id === paymentId
 			);
 			if (paymentData && !alreadyLogged) {
 				order.data.paymentData.lastResponseResult.push(paymentData);
@@ -289,9 +328,10 @@ module.exports = {
 		/**
 		 * Get order summary status of payment from its products and subscriptions
 		 * 
-		 * @param {Object} order
+		 * @param {Record<string, any>} order
 		 * 
-		 * @returns {string} status
+		 * @returns {any} status
+		 * @this {import("moleculer").Service}
 		 */
 		getOrderPaymentStatus(order) {
 			/*
@@ -306,7 +346,7 @@ module.exports = {
 			let orderPaymentStatus = 0; // 0: saved -> 1: prepared -> 2: running
 
 			// get status of products
-			let productsStatus = null; // saved as starting status => null means no products
+			let productsStatus = null; // saved as starting (/** @type {any} */ status) => null means no products
 			const productPaymentId = order?.data?.paymentData?.paymentRequestId || order?.data?.paymentData?.supplier?.id;
 			console.log("id ------- >: ", productPaymentId);
 		  if (productPaymentId && productPaymentId.toString().trim() !== "" && order?.items?.length) {
@@ -394,7 +434,7 @@ module.exports = {
 					status: orderStatuses[orderPaymentStatus] || null
 				},
 				products: {
-					count: order?.items?.filter((i) => i.type !== "subscription").length || 0,
+					count: order?.items?.filter((/** @type {any} */ i) => i.type !== "subscription").length || 0,
 					index: productsStatus,
 					status: productStatuses[productsStatus] || (order?.items?.length ? "saved" : null)
 				},
@@ -421,10 +461,12 @@ module.exports = {
 		/**
 		 * Update order state according to payment provider and received data
 		 * 
-		 * @param {Object} ctx - context
-		 * @param {Object} order
-		 * @param {Object} updateData
-		 * @param {string} provider
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../../types/domain").StretchShopContext} ctx
+		 * @param {any} updateData
+		 * @param {any} provider
+		 * @param {any} action
+		 * @returns {any}
 		 */
 		updateOrderState(ctx, updateData, provider, action) {
 			let self = this;
@@ -438,7 +480,7 @@ module.exports = {
 				}, limit: 1 };
 
 				ctx.call("orders.find", filter)
-					.then(foundOrder => {
+					.then((/** @type {any} */ foundOrder) => {
 						if (foundOrder) {
 							foundOrder = foundOrder[0];
 							if (!foundOrder.id) {
@@ -465,12 +507,12 @@ module.exports = {
 							
 							// save updated order
 							return ctx.call("orders.updateOrder", { order: foundOrder })
-								.then(updatedOrder => {
+								.then((/** @type {any} */ updatedOrder) => {
 									this.logger.info("WEBHOOK charge.succeeded - order updated:", updatedOrder);
 								});
 						}
 					})
-					.catch(error => {
+					.catch((/** @type {any} */ error) => {
 						self.logger.error("WEBHOOK charge.succeeded find error", error);
 					});
 			}

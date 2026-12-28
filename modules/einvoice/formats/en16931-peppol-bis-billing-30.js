@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const {
 	orderLanguage,
@@ -31,6 +33,9 @@ module.exports = {
 	profileId: "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
 	invoiceTypeCode: "380",
 
+	/**
+	 * @param {{ order: Record<string, any>, business: Record<string, any>, countries?: any[] }} input
+	 */
 	buildModel({ order, business, countries }) {
 		const lang = orderLanguage(order);
 		const company = business?.invoiceData?.company || {};
@@ -88,6 +93,10 @@ module.exports = {
 	}
 };
 
+/**
+ * @param {any} company
+ * @param {string} country
+ */
 function buildSeller(company, country) {
 	const endpoint = sellerEndpoint(company, country);
 	const legalId = String(company.orgId || "").trim();
@@ -109,6 +118,11 @@ function buildSeller(company, country) {
 	};
 }
 
+/**
+ * @param {any} address
+ * @param {string} country
+ * @param {any} order
+ */
 function buildBuyer(address, country, order) {
 	const person = [address.nameFirst, address.nameLast].filter(Boolean).join(" ").trim();
 	const companyName = String(address.companyName || "").trim();
@@ -134,12 +148,18 @@ function buildBuyer(address, country, order) {
 	};
 }
 
+/**
+ * @param {any} order
+ * @param {string} lang
+ * @param {boolean} vatRegistered
+ */
 function buildLines(order, lang, vatRegistered) {
+	/** @type {any[]} */
 	const lines = [];
 	const items = Array.isArray(order?.items) ? order.items : [];
 	items
-		.filter(item => item && item.type !== "subscription")
-		.forEach(item => {
+		.filter((/** @type {any} */ item) => item && item.type !== "subscription")
+		.forEach((/** @type {any} */ item) => {
 			const percent = vatRegistered ? taxPercent(item) : 0;
 			pushLine(lines, {
 				name: item.nameReady || localizedName(item.name, lang) || item.orderCode || "Item",
@@ -165,6 +185,11 @@ function buildLines(order, lang, vatRegistered) {
 	return lines;
 }
 
+/**
+ * @param {any} name
+ * @param {any} price
+ * @param {boolean} vatRegistered
+ */
 function extraLine(name, price, vatRegistered) {
 	const amount = Number(price);
 	if (!Number.isFinite(amount) || amount <= 0) {
@@ -180,6 +205,10 @@ function extraLine(name, price, vatRegistered) {
 	};
 }
 
+/**
+ * @param {any} item
+ * @param {boolean} vatRegistered
+ */
 function lineUnitNet(item, vatRegistered) {
 	if (!vatRegistered) {
 		const gross = Number(item?.taxData?.priceWithTax ?? item?.price ?? 0);
@@ -197,6 +226,10 @@ function lineUnitNet(item, vatRegistered) {
 	return Number.isFinite(gross) ? gross : 0;
 }
 
+/**
+ * @param {any[]} lines
+ * @param {any} source
+ */
 function pushLine(lines, source) {
 	if (!source) {
 		return;
@@ -224,6 +257,10 @@ function pushLine(lines, source) {
 	});
 }
 
+/**
+ * @param {any[]} lines
+ * @param {any} order
+ */
 function buildTotals(lines, order) {
 	const groups = new Map();
 	lines.forEach(line => {

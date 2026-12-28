@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const fs = require("fs");
 const path = require("path");
@@ -17,6 +19,7 @@ function loadFormats() {
 		.filter(format => format && format.id && format.templateBase && typeof format.buildModel === "function");
 }
 
+/** @type {any[]|null} */
 let cached = null;
 
 function formats() {
@@ -34,6 +37,9 @@ function listFormats() {
 	}));
 }
 
+/**
+ * @param {string} [id]
+ */
 function getFormat(id) {
 	const requested = String(id || process.env.E_INVOICE_FORMAT || "").trim();
 	const wanted = requested || DEFAULT_FORMAT;

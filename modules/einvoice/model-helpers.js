@@ -1,11 +1,15 @@
+// @ts-check
 "use strict";
 
+
+/** @type {Record<string, string>} */
 const ISO_FIX = { UK: "GB" };
 
 /**
  * Peppol electronic-address schemes for VAT numbers (EAS / ISO 6523).
  * Slovakia production routing uses DIČ scheme 0245, not this VAT scheme.
  */
+/** @type {Record<string, string>} */
 const VAT_ENDPOINT_SCHEME = {
 	AT: "9914",
 	BE: "9925",
@@ -38,6 +42,9 @@ const VAT_ENDPOINT_SCHEME = {
 	SK: "9950"
 };
 
+/**
+ * @param {Record<string, any>} order
+ */
 function orderLanguage(order) {
 	if (order?.lang && typeof order.lang === "object" && order.lang.code) {
 		return String(order.lang.code).trim().toLowerCase();
@@ -48,6 +55,11 @@ function orderLanguage(order) {
 	return "en";
 }
 
+/**
+ * @param {any} value
+ * @param {any[]} [countries]
+ * @returns {string}
+ */
 function countryCode(value, countries) {
 	if (!value) {
 		return "";
@@ -73,14 +85,20 @@ function countryCode(value, countries) {
 	return "";
 }
 
+/** @param {any} value */
 function digits(value) {
 	return String(value || "").replace(/\D/g, "");
 }
 
+/** @param {any} value */
 function compactId(value) {
 	return String(value || "").replace(/\s/g, "").toUpperCase();
 }
 
+/**
+ * @param {string} country
+ * @param {any} vatId
+ */
 function vatScheme(country, vatId) {
 	const prefix = compactId(vatId).slice(0, 2);
 	if (VAT_ENDPOINT_SCHEME[prefix]) {
@@ -92,6 +110,7 @@ function vatScheme(country, vatId) {
 	return null;
 }
 
+/** @param {any} source */
 function explicitEndpoint(source) {
 	const endpoint = source?.endpoint || source?.electronicAddress;
 	if (endpoint?.scheme && endpoint?.id) {
@@ -106,6 +125,10 @@ function explicitEndpoint(source) {
 /**
  * Slovak Peppol participant id is scheme 0245 plus the 10-digit DIČ.
  * 9950 is the Slovakia VAT scheme (SK + VAT id), used when no DIČ is available.
+ */
+/**
+ * @param {any} company
+ * @param {string} country
  */
 function sellerEndpoint(company, country) {
 	const configured = explicitEndpoint(company);
@@ -131,6 +154,11 @@ function sellerEndpoint(company, country) {
 	return { scheme: "EM", id: "seller" };
 }
 
+/**
+ * @param {any} address
+ * @param {string} country
+ * @param {any} email
+ */
 function buyerEndpoint(address, country, email) {
 	const configured = explicitEndpoint(address);
 	if (configured) {
@@ -151,6 +179,10 @@ function buyerEndpoint(address, country, email) {
 	return { scheme: "EM", id: "buyer" };
 }
 
+/**
+ * @param {any} value
+ * @param {string} lang
+ */
 function localizedName(value, lang) {
 	if (!value) {
 		return "";
@@ -159,18 +191,20 @@ function localizedName(value, lang) {
 		return value;
 	}
 	if (typeof value === "object") {
-		if (typeof value[lang] === "string" && value[lang]) {
-			return value[lang];
+		const localized = /** @type {Record<string, any>} */ (value);
+		if (typeof localized[lang] === "string" && localized[lang]) {
+			return localized[lang];
 		}
-		if (typeof value.en === "string" && value.en) {
-			return value.en;
+		if (typeof localized.en === "string" && localized.en) {
+			return localized.en;
 		}
-		const first = Object.values(value).find(item => typeof item === "string" && item);
+		const first = Object.values(localized).find(item => typeof item === "string" && item);
 		return first || "";
 	}
 	return "";
 }
 
+/** @param {any} value */
 function parseDate(value) {
 	if (value instanceof Date && !Number.isNaN(value.getTime())) {
 		return new Date(value.getTime());
@@ -190,16 +224,22 @@ function parseDate(value) {
 	return new Date();
 }
 
+/** @param {any} value */
 function formatDate(value) {
 	return parseDate(value).toISOString().slice(0, 10);
 }
 
+/**
+ * @param {any} value
+ * @param {number} days
+ */
 function addDays(value, days) {
 	const date = parseDate(value);
 	date.setUTCDate(date.getUTCDate() + days);
 	return date.toISOString().slice(0, 10);
 }
 
+/** @param {any} order */
 function currencyCode(order) {
 	const currency = order?.prices?.currency;
 	const code = typeof currency === "string" ? currency : currency?.code;
@@ -207,6 +247,7 @@ function currencyCode(order) {
 	return /^[A-Z]{3}$/.test(normalized) ? normalized : "EUR";
 }
 
+/** @param {any} value */
 function toCents(value) {
 	const number = Number(value);
 	if (!Number.isFinite(number)) {
@@ -215,10 +256,12 @@ function toCents(value) {
 	return Math.round((number + Number.EPSILON) * 100);
 }
 
+/** @param {number} cents */
 function fromCents(cents) {
 	return (cents / 100).toFixed(2);
 }
 
+/** @param {any} value */
 function round4(value) {
 	const number = Number(value);
 	if (!Number.isFinite(number)) {
@@ -227,6 +270,7 @@ function round4(value) {
 	return Math.round((number + Number.EPSILON) * 10000) / 10000;
 }
 
+/** @param {any} value */
 function formatQty(value) {
 	const number = Number(value);
 	if (!Number.isFinite(number)) {
@@ -238,6 +282,7 @@ function formatQty(value) {
 	return number.toFixed(2);
 }
 
+/** @param {any} item */
 function taxPercent(item) {
 	let rate = Number(item?.taxData?.taxDecimal ?? item?.tax ?? 0);
 	if (!Number.isFinite(rate) || rate < 0) {
@@ -249,6 +294,7 @@ function taxPercent(item) {
 	return Math.round(rate * 100) / 100;
 }
 
+/** @param {any} paymentData */
 function paymentMeansCode(paymentData) {
 	const code = String(paymentData?.codename || paymentData?.code || "").toLowerCase();
 	if (code.includes("stripe") || code.includes("card") || code.includes("paypal") || code.includes("online")) {

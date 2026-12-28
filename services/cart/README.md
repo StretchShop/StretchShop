@@ -17,6 +17,7 @@ services/cart/
 - Independent of login; cookie keeps items ~**30 days**. Unused carts cleaned after ~1 month.
 - A cart already bound to a user is returned only to that user; others get a new empty cart.
 - `add` validates against **products** (current pricing / availability).
+- If a product input defines optional `pattern` or `endpoint`, `add` checks the submitted value on the server. `pattern` is compiled from the catalog (the shopper value is only tested, never used as regex source). `endpoint` must be a local `/api/v1/...` path; the cart POSTs `{ "value": "<shopper value>" }` and accepts the line only when the response is `true`.
 
 ## Key actions
 

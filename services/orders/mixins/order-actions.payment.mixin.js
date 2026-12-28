@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 const { MoleculerClientError } = require("moleculer").Errors;
@@ -17,6 +18,11 @@ module.exports = {
 				orderId: { type: "string", min: 3 },
 				data: { type: "object", optional: true }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				let self = this;
 				const supplier = ctx.params.supplier.toLowerCase();
@@ -25,7 +31,7 @@ module.exports = {
 				let actionName = supplier + "Order" + action;
 				const availablePaymentActions = SettingsMixin.getOriginalSiteSettings("orders")["availablePaymentActions"];
 
-				const assertPaymentAccess = (order) => {
+				const assertPaymentAccess = (/** @type {any} */ order) => {
 					if (!order) {
 						return Promise.reject(new MoleculerClientError("Item not found!", 404));
 					}
@@ -39,7 +45,7 @@ module.exports = {
 					const guestToken = ctx.meta.cookies?.["order_no_verif"];
 					if (guestToken) {
 						try {
-							const decoded = jwt.verify(guestToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] });
+							const decoded = /** @type {any} */ (jwt.verify(guestToken, this.settings.JWT_SECRET, { algorithms: ["HS256"] }));
 							const guestId = decoded?.id?.toString();
 							const guestEmail = decoded?.email;
 							if (
@@ -57,12 +63,12 @@ module.exports = {
 
 				if (action === "Prepare") {
 					return this.adapter.findById(ctx.params.orderId)
-						.then(order => assertPaymentAccess(order))
-						.then(order => {
+						.then((/** @type {any} */ order) => assertPaymentAccess(order))
+						.then((/** @type {any} */ order) => {
 							const orderPaymentStatus = self.getOrderPaymentStatus(order);
 							console.log("orderPaymentStatus: ", JSON.stringify(orderPaymentStatus, null, 2));
 							if (["prepared", "running", "completed"].includes(orderPaymentStatus.order.status)) {
-								return { success: true, data: null, message: "order_already_prepared" };
+								return { success: true, data: /** @type {any} */ (null), message: "order_already_prepared" };
 							}
 							this.logger.info("products status: ", orderPaymentStatus.products?.status, [null, "saved"].includes(orderPaymentStatus.products?.status));
 							this.logger.info("subscriptions status: ", orderPaymentStatus.subscriptions?.status,
@@ -97,17 +103,17 @@ module.exports = {
 									order,
 									data: ctx.params.data
 								})
-									.then(result => {
+									.then((/** @type {any} */ result) => {
 										result["paymentStatus"] = orderPaymentStatus;
 										return result;
 									})
-									.catch(error => {
+									.catch((/** @type {any} */ error) => {
 										this.logger.error("order.payment - calling payment error: ", error);
-										return null;
+										return /** @type {any} */ (null);
 									});
 							}
 						})
-						.catch(error => {
+						.catch((/** @type {any} */ error) => {
 							if (error instanceof MoleculerClientError) {
 								return Promise.reject(error);
 							}
@@ -120,15 +126,15 @@ module.exports = {
 				this.logger.info("order.payment #2 - calling payment2: ", SettingsMixin.getOriginalSiteSettings("orders"));
 				if (availablePaymentActions && availablePaymentActions.indexOf(actionName) > -1) {
 					return this.adapter.findById(ctx.params.orderId)
-						.then(order => assertPaymentAccess(order))
+						.then((/** @type {any} */ order) => assertPaymentAccess(order))
 						.then(() => ctx.call("orders." + actionName, {
 							orderId: ctx.params.orderId,
 							data: ctx.params.data
 						}))
-						.then(result => {
+						.then((/** @type {any} */ result) => {
 							return result;
 						})
-						.catch(error => {
+						.catch((/** @type {any} */ error) => {
 							if (error instanceof MoleculerClientError) {
 								return Promise.reject(error);
 							}
@@ -150,7 +156,7 @@ module.exports = {
 		 * @param {String} PayerID - id of payer
 		 * @param {Object} paymentId - id of paymnet
 		 * 
-		 * @returns {Object} Unified result from related action
+		 * @returns {any} Unified result from related action
 		 */
 		paymentResult: {
 			params: {
@@ -159,6 +165,11 @@ module.exports = {
 				PayerID: { type: "string", optional: true },
 				paymentId: { type: "string", optional: true }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const resultName = String(ctx.params.result || "").toLowerCase();
 				// Admin-only payment result actions must not rely on client ba_token secrets
@@ -169,6 +180,7 @@ module.exports = {
 				}
 				let supplier = ctx.params.supplier.toLowerCase();
 				let actionName = supplier + "Result";
+				/** @type {any} */
 				let params = {
 					result: ctx.params.result,
 					PayerID: ctx.params.PayerID,
@@ -183,10 +195,10 @@ module.exports = {
 				if (this.settings.order.availablePaymentActions &&
 					this.settings.order.availablePaymentActions.includes(actionName)) {
 					return ctx.call("orders." + actionName, params)
-						.then(result => {
+						.then((/** @type {any} */ result) => {
 							return result;
 						})
-						.catch(err => {
+						.catch((/** @type {any} */ err) => {
 							console.error("order.paymentResult *action error: ", err);
 							return this.Promise.reject(new MoleculerClientError("Order payment error", 422, "", []));
 						});
@@ -209,6 +221,11 @@ module.exports = {
 				relatedId: { type: "string", min: 3 },
 				subscription: { type: "object" }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				let supplier = (ctx.params.supplier) ? ctx.params.supplier : "stripe";
 
@@ -218,7 +235,7 @@ module.exports = {
 				return ctx.call("orders." + supplier + "SuspendBillingAgreement", {
 					billingRelatedId: ctx.params.relatedId
 				})
-					.then(suspendResult => {
+					.then((/** @type {any} */ suspendResult) => {
 						this.logger.info("orders.paymentSuspend supplier call response: ", suspendResult);
 						if (!suspendResult) {
 							return Promise.reject(new MoleculerClientError(
@@ -230,7 +247,7 @@ module.exports = {
 						}
 						return suspendResult;
 					})
-					.catch(error => {
+					.catch((/** @type {any} */ error) => {
 						this.logger.error("order.paymentSuspend - error: ", error, JSON.stringify(error));
 						// Propagate failure — callers must not treat suspend as confirmed
 						return Promise.reject(error);
@@ -247,6 +264,11 @@ module.exports = {
 				relatedId: { type: "string", min: 3 },
 				subscription: { type: "object" }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const supplier = ctx.params.supplier || "stripe";
 
@@ -258,7 +280,7 @@ module.exports = {
 				return ctx.call("orders." + supplier + "PauseBillingAgreement", {
 					billingRelatedId: ctx.params.relatedId
 				})
-					.then(pauseResult => {
+					.then((/** @type {any} */ pauseResult) => {
 						this.logger.info("orders.paymentPause supplier call response: ", pauseResult?.id);
 						if (!pauseResult) {
 							return Promise.reject(new MoleculerClientError(
@@ -270,7 +292,7 @@ module.exports = {
 						}
 						return pauseResult;
 					})
-					.catch(error => {
+					.catch((/** @type {any} */ error) => {
 						this.logger.error("order.paymentPause - error: ", error, JSON.stringify(error));
 						return Promise.reject(error);
 					});
@@ -286,6 +308,11 @@ module.exports = {
 				relatedId: { type: "string", min: 3 },
 				subscription: { type: "object" }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				const supplier = ctx.params.supplier || "stripe";
 
@@ -298,7 +325,7 @@ module.exports = {
 					billingRelatedId: ctx.params.relatedId,
 					subscription: ctx.params.subscription
 				})
-					.then(reactivateResult => {
+					.then((/** @type {any} */ reactivateResult) => {
 						this.logger.info("orders.paymentReactivate supplier call response: ", reactivateResult?.subscription?.id, reactivateResult?.recreated, reactivateResult?.resumed);
 						if (!reactivateResult) {
 							return Promise.reject(new MoleculerClientError(
@@ -310,7 +337,7 @@ module.exports = {
 						}
 						return reactivateResult;
 					})
-					.catch(error => {
+					.catch((/** @type {any} */ error) => {
 						this.logger.error("order.paymentReactivate - error: ", error, JSON.stringify(error));
 						return Promise.reject(error);
 					});
@@ -327,6 +354,7 @@ module.exports = {
 		 * @actions
 		 * 
 		 * @param {String} subscriptionId - id of subscription to mark as trial
+		 * @returns {any}
 		 */
 		orderSubscriptionTrial: {
 			cache: false,
@@ -334,11 +362,17 @@ module.exports = {
 			params: {
 				subscriptionId: { type: "string" }
 			},
+			/**
+			 * @this {import("moleculer").Service}
+			 * @param {import("../../../types/domain").StretchShopContext} ctx
+			 * @returns {any}
+		 */
 			handler(ctx) {
 				if (ctx.meta.user?.type !== "admin") {
 					return Promise.reject(new MoleculerClientError("Forbidden", 403));
 				}
 				let self = this;
+				/** @type {any} */
 				let result = { success: false, message: null };
 				let subscriptionId = ctx.params.subscriptionId;
 				this.logger.info("order.orderSubscriptionTrial - subscriptionId: ", subscriptionId);
@@ -348,7 +382,7 @@ module.exports = {
 						"subscription.id": subscriptionId
 					}
 				})
-					.then(found => {
+					.then((/** @type {any} */ found) => {
 						if (found && found.length > 0) {
 							let order = found[0];
 							order.status = "trial";
@@ -365,23 +399,23 @@ module.exports = {
 								"$set": order
 							};
 							return self.adapter.updateById(orderId, update)
-								.then(doc => {
+								.then((/** @type {any} */ doc) => {
 									return this.transformDocuments(ctx, {}, doc);
 								})
-								.then(json => {
+								.then((/** @type {any} */ json) => {
 									return this.entityChanged("updated", json, ctx)
 										.then(() => {
 											self.logger.info("order.orderSubscriptionTrial - trial success: ");
 											result.success = true;
 											return result;
 										})
-										.then((orderUpdated) => {
+										.then((/** @type {any} */ orderUpdated) => {
 											if (orderUpdated.success) {
 												return ctx.call("subscriptions.subscriptionTrial", { subscriptionId: subscriptionId });
 											}
 										});
 								})
-								.catch(error => {
+								.catch((/** @type {any} */ error) => {
 									self.logger.error("order.orderSubscriptionTrial - update error: ", error);
 									result.message = "error: " + JSON.stringify(error);
 									return result;
@@ -392,7 +426,7 @@ module.exports = {
 							return result;
 						}
 					})
-					.catch(error => {
+					.catch((/** @type {any} */ error) => {
 						self.logger.error("order.orderSubscriptionTrial - find error: ", error);
 						result.message = "error: " + JSON.stringify(error);
 						return result;

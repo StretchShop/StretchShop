@@ -1,3 +1,4 @@
+// @ts-check
 "use strict";
 
 require("dotenv").config();
@@ -71,12 +72,16 @@ module.exports = {
 		cronJobs: [{
 			name: "OrdersCleaner",
 			cronTime: "10 1 * * *",
+			/**
+			 * @this {import("moleculer").Service}
+			 * @returns {any}
+		 */
 			onTick: function() {
 
 				this.logger.info("Starting to Clean up the Orders");
 
 				this.actions.cleanOrders()
-					.then((data) => {
+					.then((/** @type {any} */ data) => {
 						this.logger.info("Orders Cleaned up", data);
 					});
 			}
@@ -231,14 +236,11 @@ module.exports = {
 		 * Built-in content-dependency updates run separately via
 		 * `afterPaidUserUpdates` before this hook — overrides need not call it.
 		 *
-		 * @param {Object} order - order after payment state update
-		 * @param {Object} ctx - Moleculer context
-		 * @param {Object} [payment]
-		 * @param {Object} [payment.paymentData] - gateway / admin payment payload
-		 * @param {string} [payment.paymentProvider] - e.g. "stripe", "admin"
-		 * @param {string} [payment.action] - "products" | "subscription"
-		 * @param {Object} [payment.invoice]
-		 * @param {Object} [payment.subscription]
+		 * @this {import("moleculer").Service}
+		 * @param {import("../../types/domain").StretchShopOrder} order
+		 * @param {import("../../types/domain").StretchShopContext} ctx
+		 * @param {any} payment
+		 * @returns {any}
 		 */
 		afterPaidActions(order, ctx, payment = {}) {
 			this.logger.info("afterPaidActions default", {
@@ -254,14 +256,17 @@ module.exports = {
 		 * Always invoked by `invokeAfterPaidActions` before `afterPaidActions`.
 		 * Uses `users.addContentDependencies` (merge with DB) so Stripe webhooks
 		 * without `ctx.meta.user` do not wipe prior entitlements.
-		 * @param {*} order
-		 * @param {*} ctx
+		 * @param {any} order
+		 * @param {any} ctx
+		 * @this {import("moleculer").Service}
+		 * @returns {any}
 		 */
 		afterPaidUserUpdates(order, ctx) {
 			this.logger.info("afterPaidUserUpdates default");
+			/** @type {any[]} */
 			let cdProductCodes = [];
 			if (order?.items?.length > 0) {
-				order.items.forEach(oi => {
+				order.items.forEach((/** @type {any} */ oi) => {
 					if (oi?.contentDependency === true && oi.orderCode) {
 						cdProductCodes.push(oi.orderCode);
 					}
@@ -276,7 +281,7 @@ module.exports = {
 				userId: order.user.id,
 				productCodes: cdProductCodes
 			})
-				.then(result => {
+				.then((/** @type {any} */ result) => {
 					this.logger.info("user contentDependencies updated:", result);
 					const list = result?.data?.contentDependencies?.list;
 					if (ctx.meta?.user && Array.isArray(list)) {
@@ -290,7 +295,7 @@ module.exports = {
 					}
 					return { user: result, order };
 				})
-				.catch(err => {
+				.catch((/** @type {any} */ err) => {
 					this.logger.error("order.afterPaidUserUpdates() error:", err);
 					return Promise.reject(err);
 				});
@@ -299,6 +304,7 @@ module.exports = {
 	},
 
 	events: {
+		/** @this {import("moleculer").Service} */
 		"cache.clean.order"() {
 			if (this.broker.cacher)
 				this.broker.cacher.clean(`${this.name}.*`);

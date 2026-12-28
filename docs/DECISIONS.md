@@ -25,6 +25,7 @@ Non-obvious rules that shape correct changes. Prefer updating this file when a r
 ## Cart vs order
 
 - **Cart** = mutable shopping bag (cookie-backed, ~30 days, independent of login).
+- Product `data.requirements.inputs` may set optional `pattern` and `endpoint`. Cart `add` enforces both from the catalog definition: regex match for `pattern`, and a local endpoint POST `{ "value" }` that must return `true`.
 - **Order** = checkout process + persistence; progress API validates steps and fields.
 - Checkout UI is three steps: User → Delivery & Payment → Summary ([Cart & Order](https://github.com/StretchShop/StretchShop/wiki/Cart-%26-Order)).
 - Guest checkout is first-class; guest order access uses cookie `order_no_verif`.

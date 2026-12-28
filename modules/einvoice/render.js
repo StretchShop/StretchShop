@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const fs = require("fs");
 const path = require("path");
@@ -8,6 +10,10 @@ const { orderLanguage } = require("./model-helpers");
 
 const compiled = new Map();
 
+/**
+ * @param {Record<string, any>} [options]
+ * @returns {string}
+ */
 function resourcesRoot(options) {
 	if (options.resourcesPath) {
 		return options.resourcesPath;
@@ -18,6 +24,10 @@ function resourcesRoot(options) {
 	return path.resolve(__dirname, "../../resources");
 }
 
+/**
+ * @param {string} root
+ * @returns {any[]}
+ */
 function loadCountries(root) {
 	const file = path.join(root, "settings", "locals.json");
 	try {
@@ -28,6 +38,9 @@ function loadCountries(root) {
 	}
 }
 
+/**
+ * @param {string} file
+ */
 function compileTemplate(file) {
 	const stat = fs.statSync(file);
 	const cached = compiled.get(file);
@@ -39,6 +52,12 @@ function compileTemplate(file) {
 	return template;
 }
 
+/**
+ * @param {string} dir
+ * @param {string} base
+ * @param {string} lang
+ * @returns {string|null}
+ */
 function resolveTemplate(dir, base, lang) {
 	const names = [base + "-" + lang + ".xml"];
 	if (lang !== "en") {
@@ -54,6 +73,10 @@ function resolveTemplate(dir, base, lang) {
 	return null;
 }
 
+/**
+ * @param {unknown} invoiceId
+ * @returns {string}
+ */
 function safeFileBase(invoiceId) {
 	const raw = String(invoiceId || "").trim();
 	if (!raw || raw.includes("..") || raw.includes("/") || raw.includes("\\")) {
@@ -66,6 +89,9 @@ function safeFileBase(invoiceId) {
  * Fill the Handlebars XML template for the selected format and language.
  * Same data bag as the PDF invoice, plus an `einvoice` view model of
  * normalized EN 16931 values.
+ */
+/**
+ * @param {Record<string, any>} options
  */
 function render(options) {
 	const order = options.order || {};

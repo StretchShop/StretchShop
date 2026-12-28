@@ -1,4 +1,6 @@
+// @ts-check
 "use strict";
+
 
 const { DANGEROUS_KEYS } = require("./mongo.security");
 
@@ -70,6 +72,7 @@ const DYNAMIC_OBJECT_PATHS = new Set([
 	"data.deliveryData.codename",
 ]);
 
+/** @type {Record<string, Set<string>>} */
 const PATH_ALLOWED_KEYS = {
 	addresses: ADDRESS_KEYS,
 	"addresses.invoiceAddress": ADDRESS_FIELD_KEYS,
@@ -163,13 +166,14 @@ function canAssignKey(path, key) {
  * Pick only client-allowed order fields from a request payload.
  * @param {*} source
  * @param {string} [path]
- * @returns {object}
+ * @returns {Record<string, any>}
  */
 function pickAllowedOrderParams(source, path = "") {
 	if (!isPlainObject(source)) {
 		return {};
 	}
 
+	/** @type {Record<string, any>} */
 	const out = {};
 	for (const key of Object.keys(source)) {
 		if (!isKeyAllowed(path, key)) {
@@ -201,7 +205,7 @@ function pickAllowedOrderParams(source, path = "") {
 }
 
 /**
- * @param {object} source
+ * @param {Record<string, any>} source
  * @returns {boolean}
  */
 function hasAllowedOrderParamUpdates(source) {
@@ -210,10 +214,10 @@ function hasAllowedOrderParamUpdates(source) {
 
 /**
  * Merge only allowlisted client fields into an order template/document.
- * @param {object} target
- * @param {object} source
+ * @param {Record<string, any>} target
+ * @param {Record<string, any>} source
  * @param {string} [path]
- * @returns {object}
+ * @returns {Record<string, any>}
  */
 function mergeAllowedOrderParams(target, source, path = "") {
 	if (!isPlainObject(target) || !isPlainObject(source)) {
