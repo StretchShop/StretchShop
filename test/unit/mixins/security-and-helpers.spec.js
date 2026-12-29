@@ -754,28 +754,46 @@ describe("security.headers", () => {
 	} = require("../../../mixins/security.headers");
 
 	it("builds a CSP with script-src, object-src, and base-uri beyond frame-ancestors", () => {
-		const csp = shopContentSecurityPolicy();
-		expect(csp).toMatch(/script-src/);
-		expect(csp).toMatch(/object-src 'none'/);
-		expect(csp).toMatch(/base-uri 'none'/);
-		expect(csp).toMatch(/frame-ancestors 'none'/);
-		expect(csp).toMatch(/https:\/\/js\.stripe\.com/);
-		expect(csp).toMatch(/script-src[^;]*https:\/\/\*\.js\.stripe\.com/);
-		expect(csp).toMatch(/script-src[^;]*https:\/\/www\.google\.com\/recaptcha\//);
-		expect(csp).toMatch(/script-src[^;]*https:\/\/www\.gstatic\.com\/recaptcha\//);
-		expect(csp).toMatch(/script-src[^;]*https:\/\/www\.googletagmanager\.com/);
-		expect(csp).toMatch(/script-src[^;]*https:\/\/widget\.packeta\.com/);
-		expect(csp).toMatch(/connect-src[^;]*https:\/\/api\.stripe\.com/);
-		expect(csp).toMatch(/connect-src[^;]*https:\/\/www\.google\.com\/recaptcha\//);
-		expect(csp).toMatch(/connect-src[^;]*https:\/\/\*\.google-analytics\.com/);
-		expect(csp).toMatch(/connect-src[^;]*https:\/\/widget\.packeta\.com/);
-		expect(csp).toMatch(/frame-src[^;]*https:\/\/hooks\.stripe\.com/);
-		expect(csp).toMatch(/frame-src[^;]*https:\/\/link\.com/);
-		expect(csp).toMatch(/frame-src[^;]*https:\/\/recaptcha\.google\.com\/recaptcha\//);
-		expect(csp).toMatch(/frame-src[^;]*https:\/\/widget\.packeta\.com/);
-		expect(csp).toMatch(/frame-src[^;]*https:\/\/backup\.widget\.packeta\.com/);
-		expect(csp).toMatch(/frame-src[^;]*https:\/\/www\.youtube\.com/);
-		expect(csp).toMatch(/frame-src[^;]*https:\/\/player\.vimeo\.com/);
+		const originalScriptSrc = process.env.CSP_SCRIPT_SRC;
+		const originalFull = process.env.CONTENT_SECURITY_POLICY;
+		delete process.env.CSP_SCRIPT_SRC;
+		delete process.env.CONTENT_SECURITY_POLICY;
+		try {
+			const csp = shopContentSecurityPolicy();
+			expect(csp).toMatch(/script-src/);
+			expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+			expect(csp).toMatch(/object-src 'none'/);
+			expect(csp).toMatch(/base-uri 'none'/);
+			expect(csp).toMatch(/frame-ancestors 'none'/);
+			expect(csp).toMatch(/https:\/\/js\.stripe\.com/);
+			expect(csp).toMatch(/script-src[^;]*https:\/\/\*\.js\.stripe\.com/);
+			expect(csp).toMatch(/script-src[^;]*https:\/\/www\.google\.com\/recaptcha\//);
+			expect(csp).toMatch(/script-src[^;]*https:\/\/www\.gstatic\.com\/recaptcha\//);
+			expect(csp).toMatch(/script-src[^;]*https:\/\/www\.googletagmanager\.com/);
+			expect(csp).toMatch(/script-src[^;]*https:\/\/widget\.packeta\.com/);
+			expect(csp).toMatch(/connect-src[^;]*https:\/\/api\.stripe\.com/);
+			expect(csp).toMatch(/connect-src[^;]*https:\/\/www\.google\.com\/recaptcha\//);
+			expect(csp).toMatch(/connect-src[^;]*https:\/\/\*\.google-analytics\.com/);
+			expect(csp).toMatch(/connect-src[^;]*https:\/\/widget\.packeta\.com/);
+			expect(csp).toMatch(/frame-src[^;]*https:\/\/hooks\.stripe\.com/);
+			expect(csp).toMatch(/frame-src[^;]*https:\/\/link\.com/);
+			expect(csp).toMatch(/frame-src[^;]*https:\/\/recaptcha\.google\.com\/recaptcha\//);
+			expect(csp).toMatch(/frame-src[^;]*https:\/\/widget\.packeta\.com/);
+			expect(csp).toMatch(/frame-src[^;]*https:\/\/backup\.widget\.packeta\.com/);
+			expect(csp).toMatch(/frame-src[^;]*https:\/\/www\.youtube\.com/);
+			expect(csp).toMatch(/frame-src[^;]*https:\/\/player\.vimeo\.com/);
+		} finally {
+			if (originalScriptSrc === undefined) {
+				delete process.env.CSP_SCRIPT_SRC;
+			} else {
+				process.env.CSP_SCRIPT_SRC = originalScriptSrc;
+			}
+			if (originalFull === undefined) {
+				delete process.env.CONTENT_SECURITY_POLICY;
+			} else {
+				process.env.CONTENT_SECURITY_POLICY = originalFull;
+			}
+		}
 	});
 
 	it("sets COOP and CORP and leaves COEP off by default", () => {
@@ -788,6 +806,8 @@ describe("security.headers", () => {
 		const originalCoep = process.env.COEP_REQUIRE_CORP;
 		delete process.env.COEP_REQUIRE_CORP;
 		applyBaselineSecurityHeaders(res, { cookiesSecure: false, coepRequireCorp: false });
+		expect(res.cspNonce).toMatch(/^[A-Za-z0-9_-]+$/);
+		expect(headers["Content-Security-Policy"]).toMatch(new RegExp(`script-src[^;]*'nonce-${res.cspNonce}'`));
 		expect(headers["Content-Security-Policy"]).toMatch(/script-src/);
 		expect(headers["Cross-Origin-Opener-Policy"]).toBe("same-origin");
 		expect(headers["Cross-Origin-Resource-Policy"]).toBe("same-origin");
@@ -810,6 +830,96 @@ describe("security.headers", () => {
 		};
 		applyBaselineSecurityHeaders(res, { coepRequireCorp: true });
 		expect(headers["Cross-Origin-Embedder-Policy"]).toBe("require-corp");
+	});
+
+	it("appends CSP_SCRIPT_SRC to the default script-src", () => {
+		const original = process.env.CSP_SCRIPT_SRC;
+		const originalFull = process.env.CONTENT_SECURITY_POLICY;
+		delete process.env.CONTENT_SECURITY_POLICY;
+		process.env.CSP_SCRIPT_SRC = "'unsafe-inline'";
+		try {
+			const csp = shopContentSecurityPolicy();
+			expect(csp).toMatch(/script-src[^;]*'unsafe-inline'/);
+			expect(csp).toMatch(/script-src[^;]*https:\/\/js\.stripe\.com/);
+		} finally {
+			if (original === undefined) {
+				delete process.env.CSP_SCRIPT_SRC;
+			} else {
+				process.env.CSP_SCRIPT_SRC = original;
+			}
+			if (originalFull === undefined) {
+				delete process.env.CONTENT_SECURITY_POLICY;
+			} else {
+				process.env.CONTENT_SECURITY_POLICY = originalFull;
+			}
+		}
+	});
+
+	it("uses CONTENT_SECURITY_POLICY when set", () => {
+		const original = process.env.CONTENT_SECURITY_POLICY;
+		process.env.CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'\n";
+		try {
+			expect(shopContentSecurityPolicy()).toBe("default-src 'none'; script-src 'self'");
+		} finally {
+			if (original === undefined) {
+				delete process.env.CONTENT_SECURITY_POLICY;
+			} else {
+				process.env.CONTENT_SECURITY_POLICY = original;
+			}
+		}
+	});
+
+	it("adds the response nonce to the default script-src", () => {
+		const originalScriptSrc = process.env.CSP_SCRIPT_SRC;
+		const originalFull = process.env.CONTENT_SECURITY_POLICY;
+		delete process.env.CSP_SCRIPT_SRC;
+		delete process.env.CONTENT_SECURITY_POLICY;
+		try {
+			const csp = shopContentSecurityPolicy("abc123");
+			expect(csp).toMatch(/script-src 'self' 'nonce-abc123'/);
+			expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+		} finally {
+			if (originalScriptSrc === undefined) {
+				delete process.env.CSP_SCRIPT_SRC;
+			} else {
+				process.env.CSP_SCRIPT_SRC = originalScriptSrc;
+			}
+			if (originalFull === undefined) {
+				delete process.env.CONTENT_SECURITY_POLICY;
+			} else {
+				process.env.CONTENT_SECURITY_POLICY = originalFull;
+			}
+		}
+	});
+
+	it("adds the response nonce to a CONTENT_SECURITY_POLICY override", () => {
+		const original = process.env.CONTENT_SECURITY_POLICY;
+		process.env.CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'";
+		try {
+			expect(shopContentSecurityPolicy("abc123")).toBe("default-src 'none'; script-src 'nonce-abc123' 'self'");
+			process.env.CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'nonce-abc123' 'self'";
+			expect(shopContentSecurityPolicy("abc123")).toBe("default-src 'none'; script-src 'nonce-abc123' 'self'");
+			process.env.CONTENT_SECURITY_POLICY = "default-src 'none'";
+			expect(shopContentSecurityPolicy("abc123")).toBe("default-src 'none'; script-src 'nonce-abc123'");
+		} finally {
+			if (original === undefined) {
+				delete process.env.CONTENT_SECURITY_POLICY;
+			} else {
+				process.env.CONTENT_SECURITY_POLICY = original;
+			}
+		}
+	});
+
+	it("sets HSTS when cookies are marked secure", () => {
+		const headers = {};
+		const res = {
+			setHeader(name, value) {
+				headers[name] = value;
+			},
+		};
+		applyBaselineSecurityHeaders(res, { cookiesSecure: true, coepRequireCorp: false, nonce: "abc123" });
+		expect(headers["Strict-Transport-Security"]).toMatch(/max-age=31536000/);
+		expect(headers["Content-Security-Policy"]).toMatch(/'nonce-abc123'/);
 	});
 });
 

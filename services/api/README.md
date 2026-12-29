@@ -30,6 +30,7 @@ services/api/
 - Stripe raw webhook: **`/apis/v1/order/payment/webhook-raw`** (not `api`).
 - SSR path allow-list must match FE `src/ssr/public-path.js`.
 - Content saves set `ctx.meta.afterCallAction`; route after-hooks wipe **all** of `.ssr-cache`.
+- SSR cache stores HTML without a nonce. `serveStorefrontHtml` stamps `res.cspNonce` on the state script when it sends the document.
 - Impersonation may set both `token` and `admin_token` in one response.
 
 ## Wiki
@@ -37,4 +38,5 @@ services/api/
 - [api.service](https://github.com/StretchShop/StretchShop/wiki/api.service)
 - [API](https://github.com/StretchShop/StretchShop/wiki/API)
 - [Server rendering](https://github.com/StretchShop/StretchShop/wiki/Server-rendering)
+- [SSR on Docker](https://github.com/StretchShop/StretchShop/wiki/SSR-on-Docker)
 - [Route restrictions](https://github.com/StretchShop/StretchShop/wiki/Route-restrictions)

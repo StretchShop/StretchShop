@@ -1,5 +1,59 @@
 "use strict";
 
+const crypto = require("node:crypto");
+
+/**
+ * Collapse env CSP text to a single header line.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+function normalizeCspEnv(value) {
+	if (typeof value !== "string") {
+		return "";
+	}
+	return value.trim().replace(/[\r\n]+/g, " ");
+}
+
+/**
+ * Per-response nonce for the shop CSP and the inline SSR state script.
+ *
+ * @returns {string}
+ */
+function createCspNonce() {
+	return crypto.randomBytes(16).toString("base64url");
+}
+
+/**
+ * @param {unknown} nonce
+ * @returns {string}
+ */
+function nonceSource(nonce) {
+	if (typeof nonce !== "string" || !/^[A-Za-z0-9_-]+$/.test(nonce)) {
+		return "";
+	}
+	return `'nonce-${nonce}'`;
+}
+
+/**
+ * Keep a custom CSP usable for SSR hydration by adding this response's nonce
+ * to `script-src`.
+ *
+ * @param {string} policy
+ * @param {string} nonce
+ * @returns {string}
+ */
+function withScriptNonce(policy, nonce) {
+	const source = nonceSource(nonce);
+	if (!source || policy.includes(source)) {
+		return policy;
+	}
+	if (/\bscript-src\b/.test(policy)) {
+		return policy.replace(/\bscript-src\b/, `script-src ${source}`);
+	}
+	return `${policy}; script-src ${source}`;
+}
+
 /**
  * Baseline Content-Security-Policy for the shop SPA and API HTML responses.
  * Hosts match the widgets the Vue app loads, including the frames and API calls
@@ -11,9 +65,19 @@
  * - YouTube and Vimeo embeds from the page editor
  * OpenAPI UI uses a stricter nonce policy in mixins/openapi.ui-url.js instead.
  *
+ * `CONTENT_SECURITY_POLICY` replaces this whole header when set. The response
+ * nonce is still added to `script-src` so the SSR state script can run.
+ * `CSP_SCRIPT_SRC` appends extra `script-src` sources to the default.
+ *
+ * @param {string} [nonce]
  * @returns {string}
  */
-function shopContentSecurityPolicy() {
+function shopContentSecurityPolicy(nonce) {
+	const override = normalizeCspEnv(process.env.CONTENT_SECURITY_POLICY);
+	if (override) {
+		return nonce ? withScriptNonce(override, nonce) : override;
+	}
+
 	const stripeScripts = "https://js.stripe.com https://*.js.stripe.com https://maps.googleapis.com";
 	const stripeFrames = "https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com";
 	const stripeConnect = "https://api.stripe.com https://maps.googleapis.com https://link.com https://*.link.com";
@@ -35,10 +99,20 @@ function shopContentSecurityPolicy() {
 	const packetaConnect = "https://widget.packeta.com https://hd.widget.packeta.com";
 
 	const embedFrames = "https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com";
+	const extraScriptSrc = normalizeCspEnv(process.env.CSP_SCRIPT_SRC);
+	const scriptSrc = [
+		"'self'",
+		nonceSource(nonce),
+		stripeScripts,
+		recaptchaScripts,
+		gtagScripts,
+		"https://widget.packeta.com",
+		extraScriptSrc,
+	].filter(Boolean).join(" ");
 
 	return [
 		"default-src 'self'",
-		`script-src 'self' ${stripeScripts} ${recaptchaScripts} ${gtagScripts} https://widget.packeta.com`,
+		`script-src ${scriptSrc}`,
 		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: https:",
 		"font-src 'self' data:",
@@ -57,17 +131,19 @@ function shopContentSecurityPolicy() {
  * Does not enable Cross-Origin-Embedder-Policy unless COEP_REQUIRE_CORP=true
  * (require-corp breaks Stripe Elements and reCAPTCHA until all embeds send CORP).
  *
- * @param {import("http").ServerResponse} res
- * @param {{ cookiesSecure?: boolean, coepRequireCorp?: boolean }} [options]
+ * @param {import("http").ServerResponse & { cspNonce?: string }} res
+ * @param {{ cookiesSecure?: boolean, coepRequireCorp?: boolean, nonce?: string }} [options]
  */
 function applyBaselineSecurityHeaders(res, options = {}) {
 	const cookiesSecure = options.cookiesSecure ?? (process.env.COOKIES_SECURE === "true");
 	const coepRequireCorp = options.coepRequireCorp ?? (process.env.COEP_REQUIRE_CORP === "true");
+	const nonce = options.nonce || createCspNonce();
+	res.cspNonce = nonce;
 
 	res.setHeader("X-Content-Type-Options", "nosniff");
 	res.setHeader("X-Frame-Options", "DENY");
 	res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-	res.setHeader("Content-Security-Policy", shopContentSecurityPolicy());
+	res.setHeader("Content-Security-Policy", shopContentSecurityPolicy(nonce));
 	res.setHeader(
 		"Permissions-Policy",
 		"camera=(), microphone=(), geolocation=(self \"https://widget.packeta.com\" \"https://hd.widget.packeta.com\" \"https://backup.widget.packeta.com\")"
@@ -83,6 +159,7 @@ function applyBaselineSecurityHeaders(res, options = {}) {
 }
 
 module.exports = {
+	createCspNonce,
 	shopContentSecurityPolicy,
 	applyBaselineSecurityHeaders,
 };

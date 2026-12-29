@@ -82,7 +82,7 @@ Index: [services/README.md](services/README.md).
 - OpenAPI action metadata: services use `openapi.action-metadata.mixin`; rebuild with `npm run openapi:build` when action surface changes.
 - Secrets stay out of git. Production rejects placeholder `JWT_SECRET` / `COOKIES_KEY`.
 - Subproject overrides: `mixins/subproject.helper.js` can load sibling-repo files; do not assume a single-repo path is the only one that runs.
-- SSR public-path allow-list is duplicated in FE `src/ssr/public-path.js` — change **both** when adding public SSR routes ([docs/ssr.md](docs/ssr.md)).
+- SSR public-path allow-list is duplicated in FE `src/ssr/public-path.js` — change **both** when adding public SSR routes ([docs/ssr.md](docs/ssr.md)). Cache stores HTML without a nonce; the API stamps a per-response CSP nonce on send. Container deploy: [docs/ssr-docker.md](docs/ssr-docker.md).
 
 ## Tests and PRs
 

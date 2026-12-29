@@ -69,6 +69,11 @@ Non-obvious rules that shape correct changes. Prefer updating this file when a r
 - Anonymous locale-prefixed public paths may be server HTML; cart/account/checkout/search/editors and any request with `token` / `admin_token` stay SPA.
 - Cache invalidation after content writes is a **global** wipe of `.ssr-cache` (shared navigation/listings).
 - Keep BE `services/api/ssr-paths.js` and FE `src/ssr/public-path.js` in sync.
+- The renderer and `.ssr-cache` store HTML **without** a CSP nonce. On send, the API creates a per-response nonce, puts `'nonce-…'` on `script-src`, and stamps that nonce on the inline `window.__SSR_STATE__` script. Do not add `'unsafe-inline'` to the default shop CSP for hydration.
+- `CONTENT_SECURITY_POLICY` may replace the shop header. The API still adds this response’s nonce to `script-src` so the state script can run. `CSP_SCRIPT_SRC` only appends extra hosts or tokens to the default policy.
+- The private renderer is a second process or the `stretchshop-ssr` image. It must stay off the public shop vhost. In Docker, `SSR_RENDER_URL` and `SSR_API_ORIGIN` use container DNS names, not `127.0.0.1`.
+- After a renderer or client rebuild, delete `.ssr-cache`. Cached HTML can otherwise keep an old script hash or an old empty Pinia payload.
+- A public path whose CMS page or catalog payload is missing falls back to the client shell. Footer links such as `/en/page/aboutus` need the matching page slug in Mongo.
 
 ## Frontend boundary
 

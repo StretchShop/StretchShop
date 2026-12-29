@@ -11,11 +11,31 @@ async function readIndexHtml(indexPath, fallbackPath) {
 	return fs.readFile(fallbackPath, "utf8");
 }
 
+const STATE_SCRIPT_RE = /<script(?:\s[^>]*)?>window\.__SSR_STATE__=/;
+
+/**
+ * Cache and the renderer store the state script without a nonce. Stamp the
+ * nonce from this response so CSP `script-src 'nonce-…'` can allow it.
+ *
+ * @param {string} html
+ * @param {unknown} nonce
+ * @returns {string}
+ */
+function applySsrStateNonce(html, nonce) {
+	if (!html || typeof nonce !== "string" || !/^[A-Za-z0-9_-]+$/.test(nonce)) {
+		return html;
+	}
+	if (!html.includes("__SSR_STATE__")) {
+		return html;
+	}
+	return html.replace(STATE_SCRIPT_RE, `<script nonce="${nonce}">window.__SSR_STATE__=`);
+}
+
 function sendHtml(res, html, cacheControl) {
 	res.setHeader("Content-Type", "text/html; charset=utf-8");
 	res.setHeader("Cache-Control", cacheControl);
 	res.setHeader("Vary", "Cookie");
-	res.end(html);
+	res.end(applySsrStateNonce(html, res.cspNonce));
 }
 
 /**
@@ -49,5 +69,6 @@ async function serveStorefrontHtml(req, res, paths) {
 }
 
 module.exports = {
+	applySsrStateNonce,
 	serveStorefrontHtml,
 };
